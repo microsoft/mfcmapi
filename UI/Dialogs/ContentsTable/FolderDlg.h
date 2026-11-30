@@ -10,6 +10,14 @@ namespace dialog
 			_In_ std::shared_ptr<cache::CMapiObjects> lpMapiObjects,
 			_In_ LPMAPIPROP lpMAPIFolder,
 			tableDisplayFlags displayFlags);
+		// Takes ownership of the optional MAPI-allocated initial restriction.
+		CFolderDlg(
+			_In_ std::shared_ptr<cache::CMapiObjects> lpMapiObjects,
+			_In_ LPMAPIPROP lpMAPIFolder,
+			tableDisplayFlags displayFlags,
+			_In_ LPSPropTagArray sptDefaultDisplayColumnTags,
+			_In_ const std::vector<columns::TagNames>& lpDefaultDisplayColumns,
+			_In_opt_ LPSRestriction lpInitialRestriction = nullptr);
 		~CFolderDlg();
 
 	private:

@@ -34,16 +34,28 @@ namespace dialog
 		_In_ std::shared_ptr<cache::CMapiObjects> lpMapiObjects,
 		_In_ LPMAPIPROP lpMAPIFolder,
 		tableDisplayFlags displayFlags)
+		: CFolderDlg(lpMapiObjects, lpMAPIFolder, displayFlags, &columns::sptMSGCols.tags, columns::MSGColumns)
+	{
+	}
+
+	CFolderDlg::CFolderDlg(
+		_In_ std::shared_ptr<cache::CMapiObjects> lpMapiObjects,
+		_In_ LPMAPIPROP lpMAPIFolder,
+		tableDisplayFlags displayFlags,
+		_In_ LPSPropTagArray sptDefaultDisplayColumnTags,
+		_In_ const std::vector<columns::TagNames>& lpDefaultDisplayColumns,
+		_In_opt_ LPSRestriction lpInitialRestriction)
 		: CContentsTableDlg(
 			  lpMapiObjects,
 			  IDS_FOLDER,
 			  createDialogType::DO_NOT_CALL_CREATE_DIALOG,
 			  lpMAPIFolder,
 			  nullptr,
-			  &columns::sptMSGCols.tags,
-			  columns::MSGColumns,
+			  sptDefaultDisplayColumnTags,
+			  lpDefaultDisplayColumns,
 			  IDR_MENU_FOLDER_POPUP,
-			  MENU_CONTEXT_FOLDER_CONTENTS)
+			  MENU_CONTEXT_FOLDER_CONTENTS,
+			  lpInitialRestriction)
 	{
 		TRACE_CONSTRUCTOR(CLASS);
 		m_displayFlags = displayFlags;

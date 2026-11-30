@@ -230,4 +230,27 @@ namespace mapi
 			if (hRes != S_OK || !count) return hRes;
 		}
 	}
+
+	_Check_return_ LPSRestriction CreateExtendedRuleRestriction()
+	{
+		// https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxorule/99ba591c-a741-4b10-afee-729a2b849ef2
+		constexpr wchar_t messageClass[] = L"IPM.ExtendedRule.Message";
+		struct RestrictionBuffer
+		{
+			SRestriction restriction;
+			SPropValue property;
+			wchar_t value[std::size(messageClass)];
+		};
+		const auto buffer = mapi::allocate<RestrictionBuffer*>(sizeof(RestrictionBuffer));
+		if (!buffer) return nullptr;
+
+		std::copy(std::begin(messageClass), std::end(messageClass), std::begin(buffer->value));
+		buffer->property.ulPropTag = PR_MESSAGE_CLASS_W;
+		buffer->property.Value.lpszW = buffer->value;
+		buffer->restriction.rt = RES_PROPERTY;
+		buffer->restriction.res.resProperty.relop = RELOP_EQ;
+		buffer->restriction.res.resProperty.ulPropTag = PR_MESSAGE_CLASS_W;
+		buffer->restriction.res.resProperty.lpProp = &buffer->property;
+		return &buffer->restriction;
+	}
 } // namespace mapi

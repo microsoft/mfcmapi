@@ -1171,6 +1171,32 @@ namespace mapifunctionstest
 		std::unique_ptr<unittest::testMapiMemory> m_memory;
 	};
 
+	TEST_CLASS(rulerestrictiontest)
+	{
+	public:
+		static const bool dummy_var = true;
+		TEST_CLASS_INITIALIZE(initialize) { unittest::init(); }
+		TEST_METHOD_INITIALIZE(initializeMemory) { m_memory = std::make_unique<unittest::testMapiMemory>(); }
+		TEST_METHOD_CLEANUP(cleanupMemory) { m_memory.reset(); }
+
+		TEST_METHOD(ExtendedRuleRestrictionUsesExactMessageClass)
+		{
+			const auto restriction = mapi::CreateExtendedRuleRestriction();
+			Assert::IsNotNull(restriction);
+			Assert::AreEqual(static_cast<ULONG>(RES_PROPERTY), restriction->rt);
+			const auto& property = restriction->res.resProperty;
+			Assert::AreEqual(static_cast<ULONG>(RELOP_EQ), property.relop);
+			Assert::AreEqual(PR_MESSAGE_CLASS_W, property.ulPropTag);
+			Assert::IsNotNull(property.lpProp);
+			Assert::AreEqual(PR_MESSAGE_CLASS_W, property.lpProp->ulPropTag);
+			Assert::AreEqual(std::wstring(L"IPM.ExtendedRule.Message"), std::wstring(property.lpProp->Value.lpszW));
+			MAPIFreeBuffer(restriction);
+		}
+
+	private:
+		std::unique_ptr<unittest::testMapiMemory> m_memory;
+	};
+
 	TEST_CLASS(entryidtest)
 	{
 	public:

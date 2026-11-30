@@ -23,4 +23,5 @@ namespace mapi
 
 	_Check_return_ RuleReportRow DescribeRuleReportRow(const SRow& row);
 	_Check_return_ HRESULT ReadRuleReportRows(_In_ LPMAPITABLE table, _Out_ std::vector<RuleReportRow>& rows);
+	_Check_return_ LPSRestriction CreateExtendedRuleRestriction();
 } // namespace mapi

@@ -39,6 +39,7 @@ namespace dialog
 		void OnDisplayContactsFolder();
 		void OnDisplayDeletedContents();
 		void OnDisplayDeletedSubFolders();
+		void OnDisplayExtendedRules();
 		void OnDisplayInbox();
 		void OnDisplayMailboxTable();
 		void OnDisplayOutgoingQueueTable();

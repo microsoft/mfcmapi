@@ -215,6 +215,38 @@ namespace columns
 		{msgtagPR_LONGTERM_ENTRYID_FROM_TABLE, IDS_COLLONGTERMEID},
 		{msgtagPR_CONTENT_FILTER_SCL, IDS_COLCONTENTSCL}};
 
+	// https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxorule/99ba591c-a741-4b10-afee-729a2b849ef2
+	enum
+	{
+		extendedruletagPR_INSTANCE_KEY,
+		extendedruletagPR_ENTRYID,
+		extendedruletagPR_MESSAGE_CLASS,
+		extendedruletagPR_RULE_MSG_NAME,
+		extendedruletagPR_RULE_MSG_SEQUENCE,
+		extendedruletagPR_RULE_MSG_STATE,
+		extendedruletagPR_RULE_MSG_PROVIDER,
+		EXTENDEDRULETAGS_NUM_COLS
+	};
+
+	static SizedSPropTagArray2(EXTENDEDRULETAGS_NUM_COLS, sptExtendedRuleCols) = {
+		EXTENDEDRULETAGS_NUM_COLS,
+		{PR_INSTANCE_KEY,
+		 PR_ENTRYID,
+		 PR_MESSAGE_CLASS_W,
+		 PR_RULE_MSG_NAME_W,
+		 PR_RULE_MSG_SEQUENCE,
+		 PR_RULE_MSG_STATE,
+		 PR_RULE_MSG_PROVIDER_W}};
+
+	static std::vector<TagNames> ExtendedRuleColumns = {
+		{extendedruletagPR_INSTANCE_KEY, IDS_COLINSTANCEKEY},
+		{extendedruletagPR_ENTRYID, IDS_COLEID},
+		{extendedruletagPR_MESSAGE_CLASS, IDS_COLMESSAGECLASS},
+		{extendedruletagPR_RULE_MSG_NAME, IDS_COLRULENAME},
+		{extendedruletagPR_RULE_MSG_SEQUENCE, IDS_COLRULESEQUENCE},
+		{extendedruletagPR_RULE_MSG_STATE, IDS_COLRULESTATE},
+		{extendedruletagPR_RULE_MSG_PROVIDER, IDS_COLPROVIDERDISPLAY}};
+
 	// Address Book entry properties and columns
 	enum
 	{
@@ -596,20 +628,30 @@ namespace columns
 		{providertagPR_INSTANCE_KEY, IDS_COLINSTANCEKEY},
 		{providertagPR_DISPLAY_NAME, IDS_COLDISPLAYNAME}};
 
-	// Rules properties and columns
+	// https://learn.microsoft.com/en-us/office/client-developer/outlook/mapi/iexchangemodifytableiunknown
 	enum
 	{
 		ruletagPR_INSTANCE_KEY,
 		ruletagPR_RULE_NAME,
+		ruletagPR_RULE_ID,
+		ruletagPR_RULE_SEQUENCE,
+		ruletagPR_RULE_STATE,
+		ruletagPR_RULE_PROVIDER,
 		RULETAGS_NUM_COLS
 	};
 
 	// These tags represent the rules information we would like to pick up
-	static SizedSPropTagArray2(RULETAGS_NUM_COLS, sptRULECols) = {RULETAGS_NUM_COLS, PR_INSTANCE_KEY, PR_RULE_NAME};
+	static SizedSPropTagArray2(RULETAGS_NUM_COLS, sptRULECols) = {
+		RULETAGS_NUM_COLS,
+		{PR_INSTANCE_KEY, PR_RULE_NAME, PR_RULE_ID, PR_RULE_SEQUENCE, PR_RULE_STATE, PR_RULE_PROVIDER}};
 
 	static std::vector<TagNames> RULEColumns = {
 		{ruletagPR_INSTANCE_KEY, IDS_COLINSTANCEKEY},
-		{ruletagPR_RULE_NAME, IDS_COLRULENAME}};
+		{ruletagPR_RULE_NAME, IDS_COLRULENAME},
+		{ruletagPR_RULE_ID, IDS_COLRULEID},
+		{ruletagPR_RULE_SEQUENCE, IDS_COLRULESEQUENCE},
+		{ruletagPR_RULE_STATE, IDS_COLRULESTATE},
+		{ruletagPR_RULE_PROVIDER, IDS_COLPROVIDERDISPLAY}};
 
 	// ACL properties and columns
 	enum

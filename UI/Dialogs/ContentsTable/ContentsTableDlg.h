@@ -13,6 +13,7 @@ namespace dialog
 	class CContentsTableDlg : public CBaseDialog
 	{
 	public:
+		// Takes ownership of the optional MAPI-allocated initial restriction.
 		CContentsTableDlg(
 			_In_ std::shared_ptr<cache::CMapiObjects> lpMapiObjects,
 			UINT uidTitle,
@@ -22,7 +23,8 @@ namespace dialog
 			_In_ LPSPropTagArray sptDefaultDisplayColumnTags,
 			_In_ const std::vector<columns::TagNames>& lpDefaultDisplayColumns,
 			ULONG nIDContextMenu,
-			ULONG ulAddInContext);
+			ULONG ulAddInContext,
+			_In_opt_ LPSRestriction lpInitialRestriction = nullptr);
 		~CContentsTableDlg();
 
 		_Check_return_ virtual LPMAPIPROP OpenItemProp(int iSelectedItem, modifyType bModify);
@@ -76,6 +78,7 @@ namespace dialog
 		std::vector<columns::TagNames> m_lpDefaultDisplayColumns;
 		LPSPropTagArray m_sptDefaultDisplayColumnTags;
 		UINT m_nIDContextMenu;
+		LPSRestriction m_lpInitialRestriction{};
 
 		LPMAPICONTAINER m_lpContainer;
 
