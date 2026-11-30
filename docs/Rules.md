@@ -1,9 +1,20 @@
 # Inspecting rules
 
 Select a folder in the message store, then use **Other tables > Rules table**
-to inspect its standard rules.
+to inspect its standard rules. The table shows each rule's ID, sequence, state,
+name, and provider where the provider supplies them.
 Rules are evaluated in increasing sequence order; rules with the same sequence
 have an undefined relative evaluation order.
+Sort the rules table by `PR_RULE_SEQUENCE` in ascending order to view rule order.
+
+Use **Other tables > Extended rule messages** to open the folder's associated
+contents with a restriction for `IPM.ExtendedRule.Message`. Open a message to
+inspect its properties and Smart View interpretations. The table shows each
+message's rule name, sequence, state, and provider where available. You can
+clear the restriction to see the folder's other associated messages.
+
+Extended rules are stored as associated messages; editing or deleting those
+messages changes the underlying rules.
 
 Client-side metadata may be stored in an associated message in the Inbox. In
 the Inbox's associated contents, look for message class `IPM.RuleOrganizer`

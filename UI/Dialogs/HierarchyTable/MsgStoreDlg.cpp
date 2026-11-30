@@ -86,6 +86,7 @@ namespace dialog
 	ON_COMMAND(ID_DISPLAYCONTACTS, OnDisplayContactsFolder)
 	ON_COMMAND(ID_DISPLAYDELETEDCONTENTS, OnDisplayDeletedContents)
 	ON_COMMAND(ID_DISPLAYDELETEDSUBFOLDERS, OnDisplayDeletedSubFolders)
+	ON_COMMAND(ID_DISPLAYEXTENDEDRULES, OnDisplayExtendedRules)
 	ON_COMMAND(ID_DISPLAYINBOX, OnDisplayInbox)
 	ON_COMMAND(ID_DISPLAYMAILBOXTABLE, OnDisplayMailboxTable)
 	ON_COMMAND(ID_DISPLAYOUTGOINGQUEUE, OnDisplayOutgoingQueueTable)
@@ -122,6 +123,7 @@ namespace dialog
 		pMenu->EnableMenuItem(ID_DISPLAYASSOCIATEDCONTENTS, DIM(bItemSelected));
 		pMenu->EnableMenuItem(ID_DISPLAYDELETEDCONTENTS, DIM(bItemSelected));
 		pMenu->EnableMenuItem(ID_DISPLAYDELETEDSUBFOLDERS, DIM(bItemSelected));
+		pMenu->EnableMenuItem(ID_DISPLAYEXTENDEDRULES, DIM(bItemSelected));
 
 		pMenu->EnableMenuItem(ID_CREATESUBFOLDER, DIM(bItemSelected));
 		pMenu->EnableMenuItem(ID_DISPLAYACLTABLE, DIM(bItemSelected));
@@ -226,6 +228,26 @@ namespace dialog
 			EC_H_S(DisplayExchangeTable(lpMAPIFolder, PR_RULES_TABLE, objectType::rules, this));
 			lpMAPIFolder->Release();
 		}
+	}
+
+	void CMsgStoreDlg::OnDisplayExtendedRules()
+	{
+		const auto folder = GetSelectedFolder(modifyType::REQUEST_MODIFY);
+		if (!folder) return;
+
+		const auto restriction = mapi::CreateExtendedRuleRestriction();
+		if (restriction)
+		{
+			new CFolderDlg(
+				m_lpMapiObjects,
+				folder,
+				tableDisplayFlags::dfAssoc,
+				&columns::sptExtendedRuleCols.tags,
+				columns::ExtendedRuleColumns,
+				restriction);
+		}
+
+		folder->Release();
 	}
 
 	void CMsgStoreDlg::OnResolveMessageClass()

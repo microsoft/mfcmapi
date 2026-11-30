@@ -32,8 +32,9 @@ namespace dialog
 		_In_ LPSPropTagArray sptDefaultDisplayColumnTags,
 		_In_ const std::vector<columns::TagNames>& lpDefaultDisplayColumns,
 		ULONG nIDContextMenu,
-		ULONG ulAddInContext)
-		: CBaseDialog(lpMapiObjects, ulAddInContext)
+		ULONG ulAddInContext,
+		_In_opt_ LPSRestriction lpInitialRestriction)
+		: CBaseDialog(lpMapiObjects, ulAddInContext), m_lpInitialRestriction(lpInitialRestriction)
 	{
 		TRACE_CONSTRUCTOR(CLASS);
 		if (NULL != uidTitle)
@@ -68,6 +69,7 @@ namespace dialog
 		TRACE_DESTRUCTOR(CLASS);
 		if (m_lpContentsTable) m_lpContentsTable->Release();
 		if (m_lpContainer) m_lpContainer->Release();
+		if (m_lpInitialRestriction) MAPIFreeBuffer(m_lpInitialRestriction);
 	}
 
 	_Check_return_ bool CContentsTableDlg::HandleMenu(WORD wMenuSelect)
@@ -108,6 +110,13 @@ namespace dialog
 
 		if (m_lpContentsTableListCtrl)
 		{
+			if (m_lpInitialRestriction)
+			{
+				m_lpContentsTableListCtrl->SetRestriction(m_lpInitialRestriction);
+				m_lpContentsTableListCtrl->SetRestrictionType(restrictionType::normal);
+				m_lpInitialRestriction = nullptr;
+			}
+
 			m_lpFakeSplitter.SetPaneOne(m_lpContentsTableListCtrl->GetSafeHwnd());
 			m_lpFakeSplitter.SetPercent(static_cast<FLOAT>(0.40));
 			m_lpFakeSplitter.SetSplitType(controls::splitType::vertical);
