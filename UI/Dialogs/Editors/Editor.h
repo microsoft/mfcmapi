@@ -89,6 +89,8 @@ namespace dialog::editor
 		std::shared_ptr<viewpane::ViewPane> GetPane(int id) const;
 		std::wstring GetStringW(ULONG id) const;
 		_Check_return_ ULONG GetHex(ULONG id) const;
+		// Unlike GetHex, fails on empty, invalid, or over 32-bit input
+		_Check_return_ bool TryReadHex(ULONG id, _Out_ ULONG& value) const;
 		_Check_return_ ULONG GetDecimal(ULONG id) const;
 		_Check_return_ ULONG GetPropTag(ULONG id) const;
 		_Check_return_ bool GetCheck(ULONG id) const;

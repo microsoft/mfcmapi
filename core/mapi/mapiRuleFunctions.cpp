@@ -253,4 +253,118 @@ namespace mapi
 		buffer->restriction.res.resProperty.lpProp = &buffer->property;
 		return &buffer->restriction;
 	}
+
+	_Check_return_ HRESULT
+	CopyRuleRow(const SRow& row, ULONG rowFlags, bool includeOther, _In_ const void* parent, _Out_ ROWENTRY& entry)
+	{
+		entry = {};
+		entry.ulRowFlags = rowFlags;
+		if (!parent || !row.lpProps || !row.cValues) return MAPI_E_INVALID_PARAMETER;
+
+		auto ruleId = FindProp(row.lpProps, row.cValues, PR_RULE_ID);
+		if (!ruleId) ruleId = FindProp(row.lpProps, row.cValues, CHANGE_PROP_TYPE(PR_RULE_ID, PT_ERROR));
+		if (!ruleId || ruleId->ulPropTag != PR_RULE_ID)
+		{
+			return ruleId && PROP_TYPE(ruleId->ulPropTag) == PT_ERROR && FAILED(ruleId->Value.err) ? ruleId->Value.err
+																								   : MAPI_E_NOT_FOUND;
+		}
+
+		if (row.cValues > ULONG_MAX / sizeof(SPropValue)) return MAPI_E_NOT_ENOUGH_MEMORY;
+		const auto count = includeOther ? row.cValues : 1;
+		entry.rgPropVals = mapi::allocate<LPSPropValue>(static_cast<ULONG>(count * sizeof(SPropValue)), parent);
+		if (!entry.rgPropVals) return MAPI_E_NOT_ENOUGH_MEMORY;
+
+		for (ULONG i = 0; i < count; ++i)
+		{
+			const auto& prop = includeOther ? row.lpProps[i] : *ruleId;
+			if (PROP_TYPE(prop.ulPropTag) == PT_ERROR)
+			{
+				if (prop.Value.err == MAPI_E_NOT_FOUND) continue;
+				return FAILED(prop.Value.err) ? prop.Value.err : MAPI_E_CALL_FAILED;
+			}
+
+			if (prop.ulPropTag == PR_RULE_PROVIDER_DATA)
+			{
+				const auto bin = mapi::getBin(prop);
+				if (!bin.cb || !bin.lpb) continue;
+			}
+
+			const auto hRes = WC_H(MyPropCopyMore(&entry.rgPropVals[entry.cValues], &prop, MAPIAllocateMore, parent));
+			if (FAILED(hRes)) return hRes;
+			++entry.cValues;
+		}
+
+		return S_OK;
+	}
+
+	_Check_return_ HRESULT ReadRuleLong(const SRow& row, ULONG tag, _Out_ ULONG& value)
+	{
+		if (!row.lpProps) return MAPI_E_INVALID_PARAMETER;
+
+		auto prop = FindProp(row.lpProps, row.cValues, tag);
+		if (!prop) prop = FindProp(row.lpProps, row.cValues, CHANGE_PROP_TYPE(tag, PT_ERROR));
+		if (!prop) return MAPI_E_NOT_FOUND;
+		if (prop->ulPropTag != tag)
+		{
+			return PROP_TYPE(prop->ulPropTag) == PT_ERROR && FAILED(prop->Value.err) ? prop->Value.err
+																					 : MAPI_E_NOT_FOUND;
+		}
+
+		value = prop->Value.ul;
+		return S_OK;
+	}
+
+	_Check_return_ HRESULT WriteRuleLong(_In_ LPEXCHANGEMODIFYTABLE table, LONGLONG ruleId, ULONG tag, ULONG newValue)
+	{
+		SPropValue values[2] = {};
+		values[0].ulPropTag = PR_RULE_ID;
+		values[0].Value.li.QuadPart = ruleId;
+		values[1].ulPropTag = tag;
+		values[1].Value.ul = newValue;
+
+		ROWLIST updates = {};
+		updates.cEntries = 1;
+		updates.aEntries[0].ulRowFlags = ROW_MODIFY;
+		updates.aEntries[0].cValues = 2;
+		updates.aEntries[0].rgPropVals = values;
+		return WC_MAPI(table->ModifyTable(0, &updates));
+	}
+
+	_Check_return_ HRESULT FindDuplicateRuleSequences(
+		const std::vector<SRow>& rows,
+		_Out_ std::vector<std::pair<ULONG, ULONG>>& duplicates,
+		_Out_ ULONG& missing)
+	{
+		// https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxorule/0f04b9ec-59ad-431d-820f-d4be9bff0cc8
+		std::map<ULONG, ULONG> counts;
+		ULONG missingCount = 0;
+		for (const auto& row : rows)
+		{
+			auto prop = row.lpProps ? FindProp(row.lpProps, row.cValues, PR_RULE_SEQUENCE) : nullptr;
+			if (!prop && row.lpProps)
+				prop = FindProp(row.lpProps, row.cValues, CHANGE_PROP_TYPE(PR_RULE_SEQUENCE, PT_ERROR));
+			if (!prop || (PROP_TYPE(prop->ulPropTag) == PT_ERROR && prop->Value.err == MAPI_E_NOT_FOUND))
+			{
+				++missingCount;
+			}
+			else if (prop->ulPropTag != PR_RULE_SEQUENCE)
+			{
+				return PROP_TYPE(prop->ulPropTag) == PT_ERROR && FAILED(prop->Value.err) ? prop->Value.err
+																						 : MAPI_E_CALL_FAILED;
+			}
+			else
+			{
+				++counts[prop->Value.ul];
+			}
+		}
+
+		duplicates.clear();
+		for (const auto& [sequence, count] : counts)
+		{
+			if (count > 1) duplicates.emplace_back(sequence, count);
+		}
+
+		missing = missingCount;
+		return S_OK;
+	}
 } // namespace mapi

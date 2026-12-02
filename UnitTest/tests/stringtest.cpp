@@ -124,6 +124,19 @@ namespace stringtest
 			Assert::AreEqual(false, strings::tryWstringToUlong(num, L"", 10, true));
 		}
 
+		TEST_METHOD(Test_tryWstringToHex32)
+		{
+			ULONG value = 0;
+			Assert::IsTrue(strings::tryWstringToHex32(value, L"0xFFFFFFFF"));
+			Assert::AreEqual(0xFFFFFFFFUL, value);
+			Assert::IsTrue(strings::tryWstringToHex32(value, L"80000000"));
+			Assert::AreEqual(0x80000000UL, value);
+			for (const auto text : {L"", L"0x", L"100000000", L"-1", L" 1", L"1g"})
+			{
+				Assert::IsFalse(strings::tryWstringToHex32(value, text));
+			}
+		}
+
 		TEST_METHOD(Test_wstringToLong)
 		{
 			Assert::AreEqual(long{0}, strings::wstringToLong(L"", 10));

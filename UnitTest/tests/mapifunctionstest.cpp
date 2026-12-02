@@ -24,12 +24,40 @@
 static std::function<
 	SCODE(LPCIID, ALLOCATEBUFFER*, ALLOCATEMORE*, FREEBUFFER*, LPVOID, ULONG, ULONG, LPSPropTagArray, LPTABLEDATA*)>
 	testCreateTable;
+static std::vector<LPVOID> ruleTestAllocations;
 
 #ifdef _M_IX86
 #pragma comment(linker, "/export:CreateTable@36=_TestCreateTable@36")
+#pragma comment(linker, "/export:MAPIAllocateMore@12=_TestRuleAllocateMore@12")
+#pragma comment(linker, "/export:PropCopyMore@16=_TestRulePropCopyMore@16")
 #else
 #pragma comment(linker, "/export:CreateTable=TestCreateTable")
+#pragma comment(linker, "/export:MAPIAllocateMore=TestRuleAllocateMore")
+#pragma comment(linker, "/export:PropCopyMore=TestRulePropCopyMore")
 #endif
+
+extern "C" SCODE STDAPICALLTYPE TestRuleAllocateMore(ULONG size, LPVOID, LPVOID* result)
+{
+	const auto hr = MAPIAllocateBuffer(size, result);
+	if (SUCCEEDED(hr)) ruleTestAllocations.push_back(*result);
+	return hr;
+}
+
+extern "C" SCODE STDAPICALLTYPE
+TestRulePropCopyMore(LPSPropValue dest, LPSPropValue source, ALLOCATEMORE* allocate, LPVOID parent)
+{
+	const auto type = PROP_TYPE(source->ulPropTag);
+	if (type != PT_I8 && type != PT_LONG && type != PT_BINARY) return MAPI_E_NO_SUPPORT;
+	*dest = *source;
+	if (type == PT_BINARY && source->Value.bin.cb)
+	{
+		const auto hr = allocate(source->Value.bin.cb, parent, reinterpret_cast<LPVOID*>(&dest->Value.bin.lpb));
+		if (FAILED(hr)) return hr;
+		std::copy_n(source->Value.bin.lpb, source->Value.bin.cb, dest->Value.bin.lpb);
+	}
+
+	return S_OK;
+}
 
 extern "C" SCODE STDAPICALLTYPE TestCreateTable(
 	LPCIID iid,
@@ -1191,6 +1219,133 @@ namespace mapifunctionstest
 			Assert::AreEqual(PR_MESSAGE_CLASS_W, property.lpProp->ulPropTag);
 			Assert::AreEqual(std::wstring(L"IPM.ExtendedRule.Message"), std::wstring(property.lpProp->Value.lpszW));
 			MAPIFreeBuffer(restriction);
+		}
+
+	private:
+		std::unique_ptr<unittest::testMapiMemory> m_memory;
+	};
+
+	TEST_CLASS(rulemodificationtest)
+	{
+	public:
+		static const bool dummy_var = true;
+		TEST_CLASS_INITIALIZE(initialize) { unittest::init(); }
+		TEST_METHOD_INITIALIZE(initializeMemory) { m_memory = std::make_unique<unittest::testMapiMemory>(); }
+		TEST_METHOD_CLEANUP(cleanupMemory)
+		{
+			for (const auto allocation : ruleTestAllocations)
+				MAPIFreeBuffer(allocation);
+			ruleTestAllocations.clear();
+			m_memory.reset();
+		}
+
+		TEST_METHOD(CopiesAvailableRulePropertiesAndSkipsMissingColumns)
+		{
+			BYTE data[] = {0x12, 0x34};
+			SPropValue props[4] = {};
+			props[0].ulPropTag = PR_RULE_ID;
+			props[0].Value.li.QuadPart = 42;
+			props[1].ulPropTag = CHANGE_PROP_TYPE(PR_RULE_SEQUENCE, PT_ERROR);
+			props[1].Value.err = MAPI_E_NOT_FOUND;
+			props[2].ulPropTag = PR_RULE_STATE;
+			props[2].Value.l = 0x21;
+			props[3].ulPropTag = PR_RULE_PROVIDER_DATA;
+			props[3].Value.bin = {sizeof(data), data};
+			SRow row = {0, 4, props};
+			auto parent = mapi::allocate<LPVOID>(1);
+			Assert::IsNotNull(parent);
+			ROWENTRY entry = {};
+
+			const auto result = mapi::CopyRuleRow(row, ROW_MODIFY, true, parent, entry);
+			Assert::AreEqual(S_OK, result);
+			Assert::AreEqual(static_cast<ULONG>(ROW_MODIFY), entry.ulRowFlags);
+			Assert::AreEqual(3UL, entry.cValues);
+			Assert::AreEqual(PR_RULE_ID, entry.rgPropVals[0].ulPropTag);
+			Assert::AreEqual(PR_RULE_STATE, entry.rgPropVals[1].ulPropTag);
+			Assert::AreEqual(0x21L, entry.rgPropVals[1].Value.l);
+			Assert::AreEqual(PR_RULE_PROVIDER_DATA, entry.rgPropVals[2].ulPropTag);
+			Assert::IsTrue(entry.rgPropVals[2].Value.bin.lpb != data);
+			Assert::AreEqual(data[1], entry.rgPropVals[2].Value.bin.lpb[1]);
+			MAPIFreeBuffer(parent);
+		}
+
+		TEST_METHOD(DuplicateRuleSequencesReportMissingValuesAndProviderErrors)
+		{
+			SPropValue props[4] = {};
+			props[0].ulPropTag = PR_RULE_SEQUENCE;
+			props[0].Value.ul = 12;
+			props[1] = props[0];
+			props[2].ulPropTag = PR_RULE_SEQUENCE;
+			props[2].Value.ul = 34;
+			props[3].ulPropTag = CHANGE_PROP_TYPE(PR_RULE_SEQUENCE, PT_ERROR);
+			props[3].Value.err = MAPI_E_NOT_FOUND;
+			const std::vector<SRow> rows = {{0, 1, &props[0]}, {0, 1, &props[1]}, {0, 1, &props[2]}, {0, 1, &props[3]}};
+			std::vector<std::pair<ULONG, ULONG>> duplicates;
+			ULONG missing = 0;
+
+			Assert::AreEqual(S_OK, mapi::FindDuplicateRuleSequences(rows, duplicates, missing));
+			Assert::AreEqual(size_t{1}, duplicates.size());
+			Assert::AreEqual(12UL, duplicates[0].first);
+			Assert::AreEqual(2UL, duplicates[0].second);
+			Assert::AreEqual(1UL, missing);
+			props[3].Value.err = MAPI_E_NO_ACCESS;
+			Assert::AreEqual(MAPI_E_NO_ACCESS, mapi::FindDuplicateRuleSequences(rows, duplicates, missing));
+		}
+
+		TEST_METHOD(RuleLongIsReadFromRowAndWrittenAsIdPlusOneProperty)
+		{
+			SPropValue props[3] = {};
+			props[0].ulPropTag = PR_RULE_ID;
+			props[0].Value.li.QuadPart = 42;
+			props[1].ulPropTag = PR_RULE_STATE;
+			props[1].Value.ul = ST_ENABLED | ST_ERROR;
+			props[2].ulPropTag = CHANGE_PROP_TYPE(PR_RULE_SEQUENCE, PT_ERROR);
+			props[2].Value.err = MAPI_E_NO_ACCESS;
+			SRow row = {0, 3, props};
+
+			ULONG value = 0;
+			Assert::AreEqual(S_OK, mapi::ReadRuleLong(row, PR_RULE_STATE, value));
+			Assert::AreEqual(static_cast<ULONG>(ST_ENABLED | ST_ERROR), value);
+			Assert::AreEqual(MAPI_E_NO_ACCESS, mapi::ReadRuleLong(row, PR_RULE_SEQUENCE, value));
+			Assert::AreEqual(MAPI_E_NOT_FOUND, mapi::ReadRuleLong(row, PR_RULE_LEVEL, value));
+
+			TestRulesModifyTable exchange;
+			Assert::AreEqual(S_OK, mapi::WriteRuleLong(&exchange, 42, PR_RULE_STATE, ST_ERROR));
+			Assert::AreEqual(1UL, exchange.modifyCalls);
+			Assert::AreEqual(PR_RULE_ID, exchange.values[0].ulPropTag);
+			Assert::AreEqual(42LL, exchange.values[0].Value.li.QuadPart);
+			Assert::AreEqual(PR_RULE_STATE, exchange.values[1].ulPropTag);
+			Assert::AreEqual(static_cast<ULONG>(ST_ERROR), exchange.values[1].Value.ul);
+			Assert::AreEqual(S_OK, mapi::WriteRuleLong(&exchange, 42, PR_RULE_SEQUENCE, 20));
+			Assert::AreEqual(2UL, exchange.modifyCalls);
+			Assert::AreEqual(42LL, exchange.values[0].Value.li.QuadPart);
+			Assert::AreEqual(PR_RULE_SEQUENCE, exchange.values[1].ulPropTag);
+			Assert::AreEqual(20UL, exchange.values[1].Value.ul);
+			exchange.modifyResult = MAPI_E_NO_ACCESS;
+			Assert::AreEqual(MAPI_E_NO_ACCESS, mapi::WriteRuleLong(&exchange, 42, PR_RULE_SEQUENCE, 20));
+		}
+
+		TEST_METHOD(RejectsMissingRuleIdAndProviderFailures)
+		{
+			SPropValue props[2] = {};
+			props[0].ulPropTag = PR_RULE_STATE;
+			props[1].ulPropTag = CHANGE_PROP_TYPE(PR_RULE_SEQUENCE, PT_ERROR);
+			props[1].Value.err = MAPI_E_NO_ACCESS;
+			SRow row = {0, 2, props};
+			auto parent = mapi::allocate<LPVOID>(1);
+			Assert::IsNotNull(parent);
+			ROWENTRY entry = {};
+
+			Assert::AreEqual(MAPI_E_NOT_FOUND, mapi::CopyRuleRow(row, ROW_MODIFY, true, parent, entry));
+			props[0].ulPropTag = CHANGE_PROP_TYPE(PR_RULE_ID, PT_ERROR);
+			props[0].Value.err = MAPI_E_NO_ACCESS;
+			Assert::AreEqual(MAPI_E_NO_ACCESS, mapi::CopyRuleRow(row, ROW_MODIFY, true, parent, entry));
+			props[0].ulPropTag = PR_RULE_ID;
+			Assert::AreEqual(MAPI_E_NO_ACCESS, mapi::CopyRuleRow(row, ROW_MODIFY, true, parent, entry));
+			Assert::AreEqual(S_OK, mapi::CopyRuleRow(row, ROW_REMOVE, false, parent, entry));
+			Assert::AreEqual(1UL, entry.cValues);
+			Assert::AreEqual(PR_RULE_ID, entry.rgPropVals[0].ulPropTag);
+			MAPIFreeBuffer(parent);
 		}
 
 	private:

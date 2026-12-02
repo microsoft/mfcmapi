@@ -6,6 +6,16 @@ name, and provider where the provider supplies them.
 Rules are evaluated in increasing sequence order; rules with the same sequence
 have an undefined relative evaluation order.
 Sort the rules table by `PR_RULE_SEQUENCE` in ascending order to view rule order.
+Use **Actions > Check duplicate sequences** to check the currently loaded
+standard-rule rows. The result reports missing values and does not include
+extended rules or rows omitted by filters or incomplete loads.
+
+Select one standard rule and use **Actions > Set enabled flag** or **Clear
+enabled flag** to change `ST_ENABLED` while preserving other state bits. A rule
+with `ST_ONLY_WHEN_OOF` can still run when `ST_ENABLED` is clear.
+
+Use **Actions > Set rule sequence** to enter a 32-bit hexadecimal sequence for
+one standard rule.
 
 Use **Other tables > Extended rule messages** to open the folder's associated
 contents with a restriction for `IPM.ExtendedRule.Message`. Open a message to
@@ -13,8 +23,10 @@ inspect its properties and Smart View interpretations. The table shows each
 message's rule name, sequence, state, and provider where available. You can
 clear the restriction to see the folder's other associated messages.
 
+The standard-rule state and sequence commands do not apply to extended rules.
 Extended rules are stored as associated messages; editing or deleting those
-messages changes the underlying rules.
+messages changes the underlying rules. The generic message editor does not
+provide these commands.
 
 Client-side metadata may be stored in an associated message in the Inbox. In
 the Inbox's associated contents, look for message class `IPM.RuleOrganizer`

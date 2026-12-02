@@ -1135,6 +1135,13 @@ namespace dialog::editor
 		return 0;
 	}
 
+	_Check_return_ bool CEditor::TryReadHex(ULONG id, _Out_ ULONG& value) const
+	{
+		value = 0;
+		const auto pane = std::dynamic_pointer_cast<viewpane::TextPane>(GetPane(id));
+		return pane && strings::tryWstringToHex32(value, pane->GetStringW());
+	}
+
 	_Check_return_ ULONG CEditor::GetListCount(ULONG id) const
 	{
 		const auto pane = std::dynamic_pointer_cast<viewpane::ListPane>(GetPane(id));
