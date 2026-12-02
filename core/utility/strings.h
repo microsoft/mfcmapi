@@ -42,6 +42,7 @@ namespace strings
 	bool
 	tryWstringToUlong(ULONG& out, const std::wstring& src, int radix, bool rejectInvalidCharacters = true) noexcept;
 	ULONG wstringToUlong(const std::wstring& src, int radix, bool rejectInvalidCharacters = true) noexcept;
+	bool tryWstringToHex32(ULONG& out, const std::wstring& src) noexcept;
 	long wstringToLong(const std::wstring& src, int radix) noexcept;
 	double wstringToDouble(const std::wstring& src) noexcept;
 	__int64 wstringToInt64(const std::wstring& src) noexcept;

@@ -231,6 +231,18 @@ namespace strings
 		return 0;
 	}
 
+	// Accepts 1 to 8 hex digits with an optional 0x prefix. Rejects signs, whitespace, and values over 32 bits.
+	bool tryWstringToHex32(ULONG& out, const std::wstring& src) noexcept
+	{
+		out = 0;
+		const auto start = src.size() >= 2 && src[0] == L'0' && (src[1] == L'x' || src[1] == L'X') ? 2 : 0;
+		const auto count = src.size() - start;
+		if (!count || count > 8 || src.find_first_not_of(L"0123456789abcdefABCDEF", start) != std::wstring::npos)
+			return false;
+
+		return tryWstringToUlong(out, src, 16);
+	}
+
 	// Converts a std::wstring to a long. Will return 0 if string is empty or contains non-numeric data.
 	long wstringToLong(const std::wstring& src, int radix) noexcept
 	{
