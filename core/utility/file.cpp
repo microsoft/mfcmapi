@@ -122,7 +122,7 @@ namespace file
 		const auto maxSubj = maxFile - min(MAXBIN, szBin.length()) - 1;
 		auto szFile = cleanSubj.substr(0, maxSubj) + szBin.substr(0, MAXBIN);
 		output::DebugPrint(output::dbgLevel::Generic, L"BuildFileNameAndPath shorter file = \"%ws\"\n", szFile.c_str());
-		output::DebugPrint(output::dbgLevel::Generic, L"BuildFileNameAndPath new length = %d\n", szFile.length());
+		output::DebugPrint(output::dbgLevel::Generic, L"BuildFileNameAndPath new length = %zu\n", szFile.length());
 
 		auto szOut = cleanRoot + szFile + szExt;
 		output::DebugPrint(output::dbgLevel::Generic, L"BuildFileNameAndPath fileOut= \"%ws\"\n", szOut.c_str());

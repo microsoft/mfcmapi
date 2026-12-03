@@ -438,7 +438,7 @@ namespace cache
 		if (!misses.empty())
 		{
 			output::DebugPrint(
-				output::dbgLevel::NamedPropCache, L"GetNamesFromIDs: Add %d misses to cache\n", misses.size());
+				output::dbgLevel::NamedPropCache, L"GetNamesFromIDs: Add %zu misses to cache\n", misses.size());
 			std::vector<std::shared_ptr<namedPropCacheEntry>> missed;
 			missed.reserve(misses.size());
 			WC_H_S(directMapi::GetNamesFromIDs(lpMAPIProp, misses, NULL, missed));
@@ -508,7 +508,7 @@ namespace cache
 				}
 
 				output::DebugPrint(
-					output::dbgLevel::NamedPropCache, L"GetIDsFromNames: Add %d misses to cache\n", misses.size());
+					output::dbgLevel::NamedPropCache, L"GetIDsFromNames: Add %zu misses to cache\n", misses.size());
 				add(toCache, sig);
 			}
 

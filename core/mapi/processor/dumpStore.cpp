@@ -78,7 +78,7 @@ namespace mapi::processor
 		{
 			output::DebugPrint(
 				output::dbgLevel::Generic,
-				L"InitFolderPathRoot: \"%ws\" length (%d) greater than max length (%d)\n",
+				L"InitFolderPathRoot: \"%ws\" length (%zu) greater than max length (%d)\n",
 				m_szFolderPathRoot.c_str(),
 				m_szFolderPathRoot.length(),
 				file::MAXMSGPATH);

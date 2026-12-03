@@ -1,3 +1,11 @@
+param(
+    [string[]]$Queries = @("codeql/cpp-queries:codeql-suites/cpp-code-scanning.qls"),
+    [switch]$OpenResults
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
 # Define CodeQL workspace under repo root
 $scriptroot = $PSScriptRoot
 # src root is parent of scripts root
@@ -34,22 +42,47 @@ if (-not (Test-Path -Path $codeqlSarifRoot)) {
 if (-not (Test-Path -Path $codeql)) {
     Write-Host "CodeQL is not installed. Installing..."
     & $scriptroot\install-codeql.ps1 -InstallDir $codeqlBin
+    if ($LASTEXITCODE -ne 0) {
+        throw "CodeQL installation failed with exit code $LASTEXITCODE."
+    }
 }
 
 # Verify installation by displaying the CodeQL version
 & $codeql --version
-
-# & $codeql resolve languages --format=betterjson --extractor-options-verbosity=4 --extractor-include-aliases
-# & $codeql resolve queries cpp-code-scanning.qls --format=bylanguage
-
-Write-Host "Creating database..."
-if (Test-Path -Path $db) {
-    Remove-Item -Path $db -Recurse -Force
+if ($LASTEXITCODE -ne 0) {
+    throw "CodeQL version check failed with exit code $LASTEXITCODE."
 }
 
-$buildCommand = "npm run clean:release:x64 && npm run build:release:x64"
+Write-Host "Creating database..."
+$buildScript = Join-Path $scriptroot "build.ps1"
+$buildCommand = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "{0}" MFCMapi.sln /t:Rebuild /m:4 /p:Configuration=Release_Unicode /p:Platform=x64' -f $buildScript
 Write-Host "CodeQL build command: $buildCommand"
-& $codeql database create $db --overwrite --language=cpp --command=$buildCommand
+& $codeql database create $db --overwrite --language=cpp --source-root=$srcRoot --threads=4 --command=$buildCommand
+if ($LASTEXITCODE -ne 0) {
+    throw "CodeQL database creation failed with exit code $LASTEXITCODE."
+}
 
 Write-Host "Running analysis..."
-& $codeql database analyze $db --threads=4 -v --format sarif-latest -o $sarif
+& $codeql database analyze $db @Queries --threads=4 --format=sarif-latest --output=$sarif
+if ($LASTEXITCODE -ne 0) {
+    throw "CodeQL analysis failed with exit code $LASTEXITCODE."
+}
+
+$report = Get-Content -LiteralPath $sarif -Raw | ConvertFrom-Json
+$findings = @($report.runs | ForEach-Object {
+    if ($_.PSObject.Properties["results"]) {
+        $_.results
+    }
+})
+Write-Host "CodeQL findings: $($findings.Count)"
+$findings | Group-Object ruleId | Sort-Object Name | ForEach-Object {
+    Write-Host "  $($_.Name): $($_.Count)"
+}
+Write-Host "CodeQL results: $sarif"
+
+if ($OpenResults) {
+    & code --reuse-window $sarif
+    if ($LASTEXITCODE -ne 0) {
+        throw "Opening CodeQL results in VS Code failed with exit code $LASTEXITCODE."
+    }
+}

@@ -164,8 +164,8 @@ namespace clitest
 
 			Logger::WriteMessage(strings::format(L"szSwitch: %ws\n", option.name()).c_str());
 			Logger::WriteMessage(strings::format(L"mode: %d\n", option.mode).c_str());
-			Logger::WriteMessage(strings::format(L"minArgs: %d\n", option.minArgs).c_str());
-			Logger::WriteMessage(strings::format(L"maxArgs: %d\n", option.maxArgs).c_str());
+			Logger::WriteMessage(strings::format(L"minArgs: %zu\n", option.minArgs).c_str());
+			Logger::WriteMessage(strings::format(L"maxArgs: %zu\n", option.maxArgs).c_str());
 			Logger::WriteMessage(strings::format(L"ulOpt: %d\n", option.flags).c_str());
 			Logger::WriteMessage(strings::format(L"seen: %d\n", option.isSet()).c_str());
 
@@ -308,11 +308,11 @@ namespace clitest
 				Logger::WriteMessage(
 					strings::format(L"Actual unswitched option: %ws\n", cli::switchUnswitched[0].c_str()).c_str());
 
-				Logger::WriteMessage(strings::format(L"Set option count: %i\n", setOptions.size()).c_str());
+				Logger::WriteMessage(strings::format(L"Set option count: %zu\n", setOptions.size()).c_str());
 				for (i = 0; i < setOptions.size(); i++)
 				{
 					Logger::WriteMessage(
-						strings::format(L"[%i] = %ws = %i\n", i, setOptions[i]->name(), setOptions[i]->isSet())
+						strings::format(L"[%zu] = %ws = %i\n", i, setOptions[i]->name(), setOptions[i]->isSet())
 							.c_str());
 				}
 

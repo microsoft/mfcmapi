@@ -863,19 +863,20 @@ namespace addin
 		SmartViewParserTypeArray = std::vector<SMARTVIEW_PARSER_TYPE_ARRAY_ENTRY>(
 			std::begin(smartview::g_SmartViewParserTypeArray), std::end(smartview::g_SmartViewParserTypeArray));
 
-		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"Found 0x%08X built in prop tags.\n", PropTagArray.size());
 		output::DebugPrint(
-			output::dbgLevel::AddInPlumbing, L"Found 0x%08X built in prop types.\n", PropTypeArray.size());
-		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"Found 0x%08X built in guids.\n", PropGuidArray.size());
-		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"Found 0x%08X built in named ids.\n", NameIDArray.size());
-		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"Found 0x%08X built in flags.\n", FlagArray.size());
+			output::dbgLevel::AddInPlumbing, L"Found 0x%08zX built in prop tags.\n", PropTagArray.size());
+		output::DebugPrint(
+			output::dbgLevel::AddInPlumbing, L"Found 0x%08zX built in prop types.\n", PropTypeArray.size());
+		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"Found 0x%08zX built in guids.\n", PropGuidArray.size());
+		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"Found 0x%08zX built in named ids.\n", NameIDArray.size());
+		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"Found 0x%08zX built in flags.\n", FlagArray.size());
 		output::DebugPrint(
 			output::dbgLevel::AddInPlumbing,
-			L"Found 0x%08X built in Smart View parsers.\n",
+			L"Found 0x%08zX built in Smart View parsers.\n",
 			SmartViewParserArray.size());
 		output::DebugPrint(
 			output::dbgLevel::AddInPlumbing,
-			L"Found 0x%08X built in Smart View parser types.\n",
+			L"Found 0x%08zX built in Smart View parser types.\n",
 			SmartViewParserTypeArray.size());
 
 		// No add-in == nothing to merge
@@ -962,15 +963,18 @@ namespace addin
 			}
 		}
 
-		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"After merge, 0x%08X prop tags.\n", PropTagArray.size());
-		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"After merge, 0x%08X prop types.\n", PropTypeArray.size());
-		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"After merge, 0x%08X guids.\n", PropGuidArray.size());
-		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"After merge, 0x%08X flags.\n", FlagArray.size());
+		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"After merge, 0x%08zX prop tags.\n", PropTagArray.size());
 		output::DebugPrint(
-			output::dbgLevel::AddInPlumbing, L"After merge, 0x%08X Smart View parsers.\n", SmartViewParserArray.size());
+			output::dbgLevel::AddInPlumbing, L"After merge, 0x%08zX prop types.\n", PropTypeArray.size());
+		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"After merge, 0x%08zX guids.\n", PropGuidArray.size());
+		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"After merge, 0x%08zX flags.\n", FlagArray.size());
 		output::DebugPrint(
 			output::dbgLevel::AddInPlumbing,
-			L"After merge, 0x%08X Smart View parser types.\n",
+			L"After merge, 0x%08zX Smart View parsers.\n",
+			SmartViewParserArray.size());
+		output::DebugPrint(
+			output::dbgLevel::AddInPlumbing,
+			L"After merge, 0x%08zX Smart View parser types.\n",
 			SmartViewParserTypeArray.size());
 
 		output::DebugPrint(output::dbgLevel::AddInPlumbing, L"Done merging add-in arrays\n");
