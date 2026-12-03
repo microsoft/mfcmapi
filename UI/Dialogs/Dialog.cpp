@@ -67,7 +67,7 @@ namespace dialog
 			break;
 		}
 
-		return strings::format(L"ht = 0x%X = %ws", ht, szRet.c_str());
+		return strings::format(L"ht = 0x%zX = %ws", static_cast<size_t>(ht), szRet.c_str());
 	}
 
 	// Point should be screen relative coordinates

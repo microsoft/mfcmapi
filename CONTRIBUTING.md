@@ -65,6 +65,41 @@ npm run clean
 
 The npm scripts automatically find MSBuild via vswhere, so no Developer Command Prompt is needed.
 
+### Local CodeQL analysis
+
+Run the C++ code-scanning suite locally:
+
+```powershell
+npm run codeql
+```
+
+The script installs the pinned CodeQL bundle if it is missing, rebuilds
+`Release_Unicode|x64` under CodeQL, and writes results to
+`codeql\.sarif\codeql.sarif`. The database and results remain local; nothing is
+uploaded to GitHub. An existing installation can be updated with
+`.\scripts\install-codeql.ps1`.
+
+The terminal shows the total finding count and counts by rule. To browse findings
+in VS Code, install Microsoft's
+[SARIF Viewer](https://marketplace.visualstudio.com/items?itemName=MS-SarifVSCode.sarif-viewer)
+extension and use **Tasks: Run Task** > **CodeQL: Scan and Open Results**.
+The task opens the report after a successful scan; use the **SARIF Results** panel
+to navigate findings. An empty findings list is expected when the count is zero.
+The same scan-and-open workflow is available with `npm run codeql -- -OpenResults`.
+
+To check only printf-style argument types:
+
+```powershell
+.\scripts\codeql.ps1 -Queries "codeql/cpp-queries:Likely Bugs/Format/WrongTypeFormatArguments.ql"
+```
+
+Each invocation recreates the database from a full rebuild so the results reflect
+the current source, not a previously captured version. Save a copy of the SARIF
+file before rerunning if you want to compare findings before and after a fix.
+A successful command means analysis completed; inspect the SARIF results for
+findings and extraction diagnostics. Success does not guarantee that every source
+file was extracted.
+
 ## MAKING CHANGES
 
 * Create branch topic for the work you will do, this is where you want to base your work.

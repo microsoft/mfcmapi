@@ -84,7 +84,7 @@ namespace unittest
 				errorCount++;
 				Logger::WriteMessage(
 					strings::format(
-						L"[%d]\n\"%ws\"\n\"%ws\"\n", line + 1, splitExpected[line].c_str(), splitActual[line].c_str())
+						L"[%zu]\n\"%ws\"\n\"%ws\"\n", line + 1, splitExpected[line].c_str(), splitActual[line].c_str())
 						.c_str());
 				auto lineErrorCount = 0;
 				for (size_t ch = 0; ch < splitExpected[line].size() && ch < splitActual[line].size() &&
@@ -97,7 +97,7 @@ namespace unittest
 					{
 						lineErrorCount++;
 						Logger::WriteMessage(strings::format(
-												 L"[%d]: %X (%wc) != %X (%wc)\n",
+												 L"[%zu]: %X (%wc) != %X (%wc)\n",
 												 ch + 1,
 												 expectedChar,
 												 expectedChar,
