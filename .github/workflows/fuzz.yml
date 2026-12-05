@@ -1,8 +1,6 @@
 name: Nightly fuzzing
 
 on:
-  pull_request:
-    branches: [main]
   schedule:
     - cron: '23 7 * * *'
   workflow_dispatch:
@@ -106,9 +104,7 @@ jobs:
     needs: fuzz
     if: >-
       always() && needs.fuzz.result == 'failure' &&
-      github.repository == 'microsoft/mfcmapi' &&
-      (github.event_name != 'pull_request' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
+      github.repository == 'microsoft/mfcmapi'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

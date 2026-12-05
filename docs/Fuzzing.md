@@ -103,9 +103,9 @@ parsers; a report may require debugging to identify the failing parser.
 ## GitHub Actions runs
 
 [Nightly fuzzing](../.github/workflows/fuzz.yml) runs daily at 07:23 UTC on the
-default branch and on pull requests targeting `main`. Once the workflow is on the
-default branch, it can also be started from the Actions tab with **Run workflow**,
-including against another branch. PR runs can be repeated with **Re-run jobs**.
+default branch. Once the workflow is on the default branch, it can also be started
+from the Actions tab with **Run workflow**, including against another branch.
+Opening, updating, or reopening a PR does not start fuzzing.
 It builds the Fuzz configuration for x64 and x86 and runs each architecture for
 up to one hour. Each run stops at its first finding. A single input is limited to
 60 seconds and libFuzzer's RSS limit is set to 4096 MB.
@@ -127,12 +127,10 @@ and reproduce them against the recorded commit or downloaded binary with the
 matching Visual Studio sanitizer runtime available.
 
 A finding fails the workflow; build and infrastructure failures also remain
-workflow failures. For nightly, manual, and same-repository PR runs, a separate
-reporting job creates ordinary GitHub issues labeled **bug** and assigned to
+workflow failures. For nightly and manual runs, a separate reporting job creates
+ordinary GitHub issues labeled **bug** and assigned to
 **stephenegriffin** for saved crash, timeout, OOM, or leak inputs. Setup failures
-without a saved reproducer do not create parser bugs. Fork PRs still fuzz and
-upload diagnostics, but cannot file bugs because their token has no issue-write
-permission.
+without a saved reproducer do not create parser bugs.
 
 Each issue includes the commit, affected architectures, run link, replay command,
 and reproducer bytes in hex when the input is at most 16 KiB. Larger inputs remain
