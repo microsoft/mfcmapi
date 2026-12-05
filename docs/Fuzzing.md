@@ -4,8 +4,8 @@ MFCMAPI supports fuzzing with [libFuzzer](https://llvm.org/docs/LibFuzzer.html) 
 
 ## Prerequisites
 
-- Visual Studio 2026 with the Fuzz build configuration
-- PowerShell for corpus generation
+- Visual Studio 2026 with Spectre-mitigated MFC libraries and the C++ AddressSanitizer component
+- PowerShell 7 for corpus generation and the runner
 
 ## Quick Start
 
@@ -29,6 +29,9 @@ npm run fuzz:corpus
 ```
 
 This reads from `UnitTest/SmartViewTestData/In/*.dat` and writes binary files to `fuzz/corpus/`.
+Malformed hex input stops generation with the source filename instead of writing
+a partial seed. Regenerating seeds preserves additional corpus entries discovered
+by previous fuzzing runs.
 
 > **Note:** You must run this before fuzzing. The corpus directory won't exist until you do.
 
@@ -74,12 +77,76 @@ npm run fuzz:x64 -- -MaxTotalTime 300
 npm run fuzz:x86 -- -MaxTotalTime 120
 ```
 
+Use `-MaxTotalTime 0` to run without a total time limit.
+
 ### From Visual Studio
 
 1. Open `MFCMapi.sln` in Visual Studio
-2. Select the `fuzz/x64` project (or `fuzz/x86`)
+2. Select the **Fuzz** configuration and **x64** or **Win32** platform
 3. Press F5 to run
 
 ## Artifacts
 
 When the fuzzer discovers a crash or hang, it saves the input that caused it to `fuzz/artifacts/`. These files can be used to reproduce and debug the issue.
+
+To replay a single saved input using the matching architecture:
+
+```powershell
+.\scripts\run-fuzz.ps1 -Arch x64 -CorpusPath 'fuzz\artifacts\crash-<hash>' `
+  -AdditionalArgs '-runs=1', '-timeout=60', '-rss_limit_mb=4096'
+```
+
+The runner creates the artifact directory if necessary and propagates the
+fuzzer's failure exit code. Each input is tested against all enabled Smart View
+parsers; a report may require debugging to identify the failing parser.
+
+## GitHub Actions runs
+
+[Nightly fuzzing](../.github/workflows/fuzz.yml) runs daily at 07:23 UTC on the
+default branch and on pull requests targeting `main`. Once the workflow is on the
+default branch, it can also be started from the Actions tab with **Run workflow**,
+including against another branch. PR runs can be repeated with **Re-run jobs**.
+It builds the Fuzz configuration for x64 and x86 and runs each architecture for
+up to one hour. Each run stops at its first finding. A single input is limited to
+60 seconds and libFuzzer's RSS limit is set to 4096 MB.
+
+The build and runner select a Visual Studio installation containing both
+Spectre-mitigated MFC and AddressSanitizer. The workflow checks these prerequisites
+before compiling. If a hosted image lacks either component, that step fails with
+the required component IDs; it does not attempt to modify Visual Studio or
+misreport the setup failure as a parser finding.
+
+Each architecture restores its previous corpus from the GitHub Actions cache,
+then adds the current checked-in seeds. The updated corpus is saved even when
+fuzzing fails, so later runs can retain coverage progress. Caches are best-effort:
+if one expires or is evicted, the run starts from the checked-in seeds again.
+
+Runs upload the fuzzer log, any crash/timeout/OOM inputs, and the matching
+executable and PDBs as artifacts retained for 14 days. Download findings promptly
+and reproduce them against the recorded commit or downloaded binary with the
+matching Visual Studio sanitizer runtime available.
+
+A finding fails the workflow; build and infrastructure failures also remain
+workflow failures. For nightly, manual, and same-repository PR runs, a separate
+reporting job creates ordinary GitHub issues labeled **bug** and assigned to
+**stephenegriffin** for saved crash, timeout, OOM, or leak inputs. Setup failures
+without a saved reproducer do not create parser bugs. Fork PRs still fuzz and
+upload diagnostics, but cannot file bugs because their token has no issue-write
+permission.
+
+Each issue includes the commit, affected architectures, run link, replay command,
+and reproducer bytes in hex when the input is at most 16 KiB. Larger inputs remain
+in the downloadable artifacts. Logs, artifacts, and bug reports are public.
+
+Reports are deduplicated by finding type and input SHA-256, including across x64
+and x86. Later runs add a comment to the existing issue; a recurrence after closure
+reopens it. Different inputs can still represent the same underlying parser bug
+and may need manual consolidation. Only the reporting job receives issue-write
+permission; the fuzzing jobs remain read-only.
+
+To test the corpus builder and runner's input validation locally:
+
+```powershell
+.\fuzz\Test-FuzzingScripts.ps1
+node --test .\fuzz\report-findings.test.cjs
+```

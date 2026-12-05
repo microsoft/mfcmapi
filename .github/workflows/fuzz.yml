@@ -1,0 +1,158 @@
+name: Nightly fuzzing
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  fuzz:
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            platform: x64
+          - arch: x86
+            platform: Win32
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+
+      - name: Install Windows 11 SDK (10.0.22621.0)
+        shell: pwsh
+        run: .\scripts\install-winsdk.ps1
+
+      - name: Verify required Visual Studio components
+        shell: pwsh
+        run: |
+          .\scripts\build.ps1 MFCMapi.sln /t:ValidateSolutionConfiguration `
+            /p:Configuration=Fuzz /p:Platform=${{ matrix.platform }} /verbosity:minimal
+
+      - name: Test fuzzing scripts
+        shell: pwsh
+        run: .\fuzz\Test-FuzzingScripts.ps1
+
+      - name: Test bug reporting
+        shell: pwsh
+        run: node --test .\fuzz\report-findings.test.cjs
+
+      - name: Build fuzzer
+        shell: pwsh
+        run: .\scripts\build.ps1 MFCMapi.sln /m /p:Configuration=Fuzz /p:Platform=${{ matrix.platform }}
+
+      - name: Restore corpus
+        id: corpus
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: fuzz\corpus
+          key: fuzz-corpus-v1-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fuzz-corpus-v1-${{ matrix.arch }}-
+
+      - name: Generate seed corpus
+        shell: pwsh
+        run: .\fuzz\Build-FuzzingCorpus.ps1
+
+      - name: Fuzz for one hour
+        id: fuzz
+        timeout-minutes: 65
+        shell: pwsh
+        run: |
+          & .\scripts\run-fuzz.ps1 -Arch ${{ matrix.arch }} -MaxTotalTime 3600 `
+            -AdditionalArgs '-timeout=60', '-rss_limit_mb=4096' 2>&1 |
+            Tee-Object -FilePath fuzz\fuzz.log
+          exit $LASTEXITCODE
+
+      - name: Save corpus
+        if: always() && steps.fuzz.outcome != 'skipped' && steps.fuzz.outcome != ''
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
+        with:
+          path: fuzz\corpus
+          key: ${{ steps.corpus.outputs.cache-primary-key }}
+
+      - name: Upload diagnostics and reproducers
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 14
+          path: |
+            fuzz\fuzz.log
+            fuzz\artifacts\*
+            bin\${{ matrix.platform }}\Fuzz\*.exe
+            bin\${{ matrix.platform }}\Fuzz\*.pdb
+
+  report:
+    name: File fuzz bugs
+    needs: fuzz
+    if: >-
+      always() && needs.fuzz.result == 'failure' &&
+      github.repository == 'microsoft/mfcmapi' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
+      - name: Checkout reporting code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check for uploaded diagnostics
+        id: artifacts
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo, run_id: context.runId, per_page: 100,
+            });
+            return artifacts.some(artifact =>
+              artifact.name === `fuzz-x64-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}` ||
+              artifact.name === `fuzz-x86-${context.runId}-${process.env.GITHUB_RUN_ATTEMPT}`);
+
+      - name: Download fuzz diagnostics
+        if: steps.artifacts.outputs.result == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: fuzz-*-${{ github.run_id }}-${{ github.run_attempt }}
+          path: fuzz-results
+
+      - name: Create or update assigned bugs
+        if: steps.artifacts.outputs.result == 'true'
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        with:
+          script: |
+            const report = require('./fuzz/report-findings.cjs');
+            await report({
+              github, context, core, artifactsPath: 'fuzz-results',
+              runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            });
