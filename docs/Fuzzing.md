@@ -107,8 +107,16 @@ default branch. Once the workflow is on the default branch, it can also be start
 from the Actions tab with **Run workflow**, including against another branch.
 Opening, updating, or reopening a PR does not start fuzzing.
 It builds the Fuzz configuration for x64 and x86 and runs each architecture for
-up to one hour. Each run stops at its first finding. A single input is limited to
-60 seconds and libFuzzer's RSS limit is set to 4096 MB.
+the selected runtime. **Run workflow** accepts **runtime_seconds**, a whole number
+from **1 to 18,000** (up to five hours), defaulting to **3,600**. Scheduled runs
+always use 3,600 seconds. For example, enter **300** for five minutes per
+architecture. Invalid values fail validation before the build.
+
+Each run stops at its first finding. The fuzzing step timeout is the selected
+runtime rounded up to minutes plus five minutes, within a six-hour job timeout
+that also covers setup, the build, and uploads. A single input is limited to
+60 seconds and libFuzzer's RSS limit is set to 4096 MB. Corpus initialization can
+make very short runs take longer than the selected runtime.
 
 The build and runner select a Visual Studio installation containing both
 Spectre-mitigated MFC and AddressSanitizer. The workflow checks these prerequisites

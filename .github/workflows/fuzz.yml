@@ -4,6 +4,12 @@ on:
   schedule:
     - cron: '23 7 * * *'
   workflow_dispatch:
+    inputs:
+      runtime_seconds:
+        description: 'Runtime per architecture in seconds (1-18000)'
+        type: number
+        required: true
+        default: 3600
 
 permissions:
   contents: read
@@ -15,7 +21,7 @@ concurrency:
 jobs:
   fuzz:
     runs-on: windows-2025-vs2026
-    timeout-minutes: 100
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +41,26 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
+
+      - name: Validate runtime
+        id: runtime
+        shell: pwsh
+        env:
+          FUZZ_RUNTIME_SECONDS: ${{ inputs.runtime_seconds }}
+        run: |
+          $runtimeText = if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $env:FUZZ_RUNTIME_SECONDS
+          } else {
+            '3600'
+          }
+
+          $seconds = 0
+          if (-not [int]::TryParse($runtimeText, [ref]$seconds) -or $seconds -lt 1 -or $seconds -gt 18000) {
+            throw 'Runtime must be a whole number of seconds from 1 to 18000.'
+          }
+
+          "seconds=$seconds" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+          "timeout_minutes=$([int][Math]::Ceiling($seconds / 60.0) + 5)" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
 
       - name: Install Windows 11 SDK (10.0.22621.0)
         shell: pwsh
@@ -70,12 +96,12 @@ jobs:
         shell: pwsh
         run: .\fuzz\Build-FuzzingCorpus.ps1
 
-      - name: Fuzz for one hour
+      - name: Fuzz
         id: fuzz
-        timeout-minutes: 65
+        timeout-minutes: ${{ fromJSON(steps.runtime.outputs.timeout_minutes) }}
         shell: pwsh
         run: |
-          & .\scripts\run-fuzz.ps1 -Arch ${{ matrix.arch }} -MaxTotalTime 3600 `
+          & .\scripts\run-fuzz.ps1 -Arch ${{ matrix.arch }} -MaxTotalTime ${{ steps.runtime.outputs.seconds }} `
             -AdditionalArgs '-timeout=60', '-rss_limit_mb=4096' 2>&1 |
             Tee-Object -FilePath fuzz\fuzz.log
           exit $LASTEXITCODE
