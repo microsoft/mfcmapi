@@ -12,20 +12,27 @@ if (-not (Test-Path -Path $vswhere)) {
     throw "vswhere.exe not found at '$vswhere'. Install Visual Studio Build Tools or Visual Studio."
 }
 
+$requiredComponents = @(
+    "Microsoft.Component.MSBuild"
+    "Microsoft.VisualStudio.Component.VC.ATLMFC.Spectre"
+)
+if ($MSBuildArgs -contains "/p:Configuration=Fuzz") {
+    $requiredComponents += "Microsoft.VisualStudio.Component.VC.ASAN"
+}
+
 $vsWhereArgs = @(
     "-latest"
     "-prerelease"
     "-version"
     "[18.0,19.0)"
     "-requires"
-    "Microsoft.Component.MSBuild"
-    "Microsoft.VisualStudio.Component.VC.ATLMFC.Spectre"
+    $requiredComponents
     "-property"
     "installationPath"
 )
 $vsPath = & $vswhere @vsWhereArgs
 if (-not $vsPath) {
-    throw "Visual Studio 2026 with MSBuild and Spectre-mitigated MFC was not found via vswhere."
+    throw "Visual Studio 2026 with required components ($($requiredComponents -join ', ')) was not found via vswhere."
 }
 
 $msbuild = Join-Path $vsPath "MSBuild\Current\Bin\amd64\msbuild.exe"
