@@ -42,13 +42,14 @@ namespace smartview
 		void parse() override
 		{
 			parsed = false;
+			if (!parser->getSize()) return;
 			if (cchChar == static_cast<size_t>(-1))
 			{
 				cchChar =
 					wcsnlen_s(strings::LPCBYTEToLPCWSTR(parser->getAddress()), (parser->getSize()) / sizeof WCHAR) + 1;
 			}
 
-			if (cchChar && parser->checkSize(sizeof WCHAR * cchChar))
+			if (cchChar && cchChar <= parser->getSize() / sizeof WCHAR)
 			{
 				data = strings::RemoveInvalidCharactersW(
 					std::wstring(strings::LPCBYTEToLPCWSTR(parser->getAddress()), cchChar));

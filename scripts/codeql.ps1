@@ -11,12 +11,23 @@ $scriptroot = $PSScriptRoot
 # src root is parent of scripts root
 $srcRoot = Join-Path -Path $scriptroot -ChildPath ".."
 $codeqlRoot = Join-Path -Path $srcRoot -ChildPath "codeql"
-$codeqlBin = Join-Path $codeqlRoot "bin"
+$codeqlBin = Join-Path $env:LOCALAPPDATA "MFCMAPI\CodeQL\bin"
 $codeqlDbRoot = Join-Path $codeqlRoot "db"
 $codeqlSarifRoot = Join-Path $codeqlRoot ".sarif"
 $codeql = Join-Path $codeqlBin "codeql.exe"
 $db = Join-Path $codeqlDbRoot "database"
 $sarif = Join-Path $codeqlSarifRoot "codeql.sarif"
+
+$legacyBin = Join-Path $codeqlRoot "bin"
+if (Test-Path -LiteralPath $legacyBin) {
+    if (Test-Path -LiteralPath $codeqlBin) {
+        throw "Both '$legacyBin' and '$codeqlBin' exist. Move the old bundle outside the workspace before scanning so VS Code does not discover its internal queries as tests."
+    }
+
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $codeqlBin) | Out-Null
+    Write-Host "Moving the CodeQL bundle outside the workspace: $codeqlBin"
+    Move-Item -LiteralPath $legacyBin -Destination $codeqlBin
+}
 
 Write-Host "CodeQL root: $codeqlRoot"
 Write-Host "CodeQL bin: $codeqlBin"

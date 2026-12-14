@@ -46,6 +46,8 @@ Open `MFCMapi.sln` in Visual Studio 2026 and build.
 ### From VS Code
 Press **F5** to build and debug. The default configuration is Debug_Unicode x64.
 
+For the Testing sidebar, run **Tasks: Run Task** > **Install Native Test Adapter** and reload if prompted.
+
 ### From Command Line
 ```bash
 # Build (default: Debug_Unicode x64)

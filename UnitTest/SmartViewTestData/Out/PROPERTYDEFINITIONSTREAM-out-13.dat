@@ -1,0 +1,23 @@
+Property Definition Stream
+	Version = 0x0103 = PropDefV2
+	FieldDefinitionCount = 0x00000001
+	Definition[0]
+		Flags = 0x00000000 = 0x0
+		VT = 0x0000 = VT_EMPTY
+		DispID = 0x00000000
+		NmidNameLength = 0x0000
+		NameAnsi
+			Length = 0x0000
+		FormulaANSI
+			Length = 0x0000
+		ValidationRuleANSI
+			Length = 0x0000
+		ValidationTextANSI
+			Length = 0x0000
+		ErrorANSI
+			Length = 0x0000
+		InternalType = 0x00000000 = iTypeString
+		SkipBlockCount = 1
+		SkipBlock[0]
+			FieldName
+				Length = 0x0000

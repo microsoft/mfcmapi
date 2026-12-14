@@ -1,0 +1,47 @@
+PR_NT_SECURITY_DESCRIPTOR
+	Padding: 0x001F
+	Version: 0x0000 = 0x0
+	Security Information: 0x00000000 = 0x0
+	NamedProp
+		Tag = 0x8000
+		GUID = {00000000-0000-0000-0000-000000000000}
+		Kind = 0x00
+		ID = 0x00000000
+	Security Descriptor
+		Revision: 0x01
+		Sbz1: 0x00
+		Control: 0x8000
+		OffsetOwner: 0x00000014
+		OffsetGroup: 0x00000014
+		OffsetSacl: 0x00000020
+		OffsetDacl: 0x00000020
+		OwnerSid
+			SID
+				User: NT AUTHORITY\Authenticated Users
+				Textual SID: S-1-5-11
+					Revision: 0x01
+					SubAuthorityCount: 0x01
+					IdentifierAuthority: SECURITY_NT_AUTHORITY
+					SubAuthority[0]: 11 = 0x0000000B
+		GroupSid
+			SID
+				User: NT AUTHORITY\Authenticated Users
+				Textual SID: S-1-5-11
+					Revision: 0x01
+					SubAuthorityCount: 0x01
+					IdentifierAuthority: SECURITY_NT_AUTHORITY
+					SubAuthority[0]: 11 = 0x0000000B
+		Sacl
+			ACL
+				Revision: 0x02
+				Sbz1: 0x00
+				AclSize: 0x0008
+				AceCount: 0x0000
+				Sbz2: 0x0000
+		Dacl
+			ACL
+				Revision: 0x02
+				Sbz1: 0x00
+				AclSize: 0x0008
+				AceCount: 0x0000
+				Sbz2: 0x0000

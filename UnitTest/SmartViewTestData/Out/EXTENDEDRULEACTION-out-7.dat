@@ -1,0 +1,14 @@
+Extended Rule Action
+	NamedPropertyInformation
+		Number of named props = 0x0000
+	RuleVersion: 0x00000001
+	NoOfActions: 0x00000001
+	ActionBlocks[0]
+		ActionLength: 0xFFFFFFFF
+		Truncated action
+		ActionType: OP_MARK_AS_READ = 11
+		ActionFlavor: 0x00000000
+		ActionFlags: 0x00000000
+		ActionDataMarkRead
+			Unparsed data size = 0x00000002
+				cb: 2 lpb: AABB

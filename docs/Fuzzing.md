@@ -100,6 +100,12 @@ The runner creates the artifact directory if necessary and propagates the
 fuzzer's failure exit code. Each input is tested against all enabled Smart View
 parsers; a report may require debugging to identify the failing parser.
 
+Keep reproducing inputs in `UnitTest/SmartViewTestData/In` with parser-specific
+regression tests or matching expected output in `UnitTest/SmartViewTestData/Out`
+so they also seed later fuzzing runs. For offset-wraparound findings, validate the
+regression on x86 as well as x64; a 32-bit offset can wrap where a 64-bit offset
+does not.
+
 ## GitHub Actions runs
 
 [Nightly fuzzing](../.github/workflows/fuzz.yml) runs daily at 07:23 UTC on the

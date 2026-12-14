@@ -31,7 +31,7 @@ namespace smartview
 		void setCap(size_t cap)
 		{
 			sizes.push(size);
-			if (cap != 0 && offset + cap < size)
+			if (cap != 0 && cap < getSize())
 			{
 				size = offset + cap;
 			}

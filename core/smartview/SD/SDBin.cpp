@@ -37,44 +37,40 @@ namespace smartview
 		// Read from offsets now - first remember where we are
 		// We'll consider anything after our last read to be junk
 		auto postSdOffset = parser->getOffset();
-		auto newOffset = *OffsetOwner + baseOffset;
-		if (*OffsetOwner && newOffset < sdSize)
+		if (*OffsetOwner && *OffsetOwner < sdSize)
 		{
 			originalOffset = parser->getOffset();
-			parser->setOffset(newOffset);
+			parser->setOffset(baseOffset + *OffsetOwner);
 			OwnerSid = block::parse<SIDBin>(parser, false);
 			postSdOffset = max(postSdOffset, parser->getOffset());
 			parser->setOffset(originalOffset);
 		}
 
 		OffsetGroup = blockT<DWORD>::parse(parser);
-		newOffset = *OffsetGroup + baseOffset;
-		if (*OffsetGroup && newOffset < sdSize)
+		if (*OffsetGroup && *OffsetGroup < sdSize)
 		{
 			originalOffset = parser->getOffset();
-			parser->setOffset(newOffset);
+			parser->setOffset(baseOffset + *OffsetGroup);
 			GroupSid = block::parse<SIDBin>(parser, false);
 			postSdOffset = max(postSdOffset, parser->getOffset());
 			parser->setOffset(originalOffset);
 		}
 
 		OffsetSacl = blockT<DWORD>::parse(parser);
-		newOffset = *OffsetSacl + baseOffset;
-		if (*OffsetSacl && newOffset < sdSize)
+		if (*OffsetSacl && *OffsetSacl < sdSize)
 		{
 			originalOffset = parser->getOffset();
-			parser->setOffset(newOffset);
+			parser->setOffset(baseOffset + *OffsetSacl);
 			Sacl = block::parse<ACLBin>(parser, false);
 			postSdOffset = max(postSdOffset, parser->getOffset());
 			parser->setOffset(originalOffset);
 		}
 
 		OffsetDacl = blockT<DWORD>::parse(parser);
-		newOffset = *OffsetDacl + baseOffset;
-		if (*OffsetDacl && newOffset < sdSize)
+		if (*OffsetDacl && *OffsetDacl < sdSize)
 		{
 			originalOffset = parser->getOffset();
-			parser->setOffset(newOffset);
+			parser->setOffset(baseOffset + *OffsetDacl);
 			Dacl = block::parse<ACLBin>(parser, false);
 			postSdOffset = max(postSdOffset, parser->getOffset());
 			parser->setOffset(originalOffset);

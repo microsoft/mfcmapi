@@ -1,0 +1,13 @@
+Tombstone
+	Identifier = 0x00000000
+	HeaderSize = 0x00000000
+	Version = 0x00000000
+	RecordsCount = 0x00000000
+	ActualRecordsCount (computed) = 0x00000001
+	RecordsSize = 0x00000000
+	Record[0]
+		StartTime = 0x00000000 = 12:00:00.000 AM 1/1/1601
+		Endtime = 0x00000000 = 12:00:00.000 AM 1/1/1601
+		GlobalObjectIdSize = 0x00000003
+		Global Object ID
+			Year: 0x0000 = 0

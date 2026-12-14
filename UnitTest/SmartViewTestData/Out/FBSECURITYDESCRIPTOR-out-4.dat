@@ -1,0 +1,19 @@
+PR_NT_SECURITY_DESCRIPTOR
+	Padding: 0x001F
+	Version: 0x0000 = 0x0
+	Security Information: 0x00000000 = 0x0
+	NamedProp
+		Tag = 0x8000
+		GUID = {00000000-0000-0000-0000-000000000000}
+		Kind = 0x00
+		ID = 0x00000000
+	Security Descriptor
+		Revision: 0x01
+		Sbz1: 0x00
+		Control: 0x8000
+		OffsetOwner: 0xFFFFFFE1
+		OffsetGroup: 0xFFFFFFE1
+		OffsetSacl: 0xFFFFFFE1
+		OffsetDacl: 0xFFFFFFE1
+	Unparsed data size = 0x00000020
+		cb: 32 lpb: E1FFFFFFE1FFFFFFE1FFFFFF01010000000000050B0000000200080000000000
