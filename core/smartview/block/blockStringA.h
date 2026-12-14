@@ -30,6 +30,7 @@ namespace smartview
 		void parse() override
 		{
 			parsed = false;
+			if (!parser->getSize()) return;
 			if (cchChar == static_cast<size_t>(-1))
 			{
 				cchChar =

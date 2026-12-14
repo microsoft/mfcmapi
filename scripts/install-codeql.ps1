@@ -1,5 +1,5 @@
 param(
-    [string]$InstallDir = (Join-Path -Path (Join-Path -Path $PSScriptRoot -ChildPath "..") -ChildPath "codeql\\bin")
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "MFCMAPI\CodeQL\bin")
 )
 
 Set-StrictMode -Version Latest

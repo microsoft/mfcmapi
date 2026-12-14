@@ -5,6 +5,7 @@
 #include <core/smartview/block/blockStringA.h>
 #include <core/smartview/block/blockStringW.h>
 #include <core/smartview/block/blockT.h>
+#include <limits>
 
 namespace blocktest
 {
@@ -88,6 +89,45 @@ namespace blocktest
 			Assert::AreEqual(block1->isSet(), false);
 			auto block2 = smartview::blockStringW::parse(std::wstring(L"test"), 4, 5);
 			Assert::AreEqual(block2->length(), size_t{4});
+		}
+
+		TEST_METHOD(CapsDoNotWrapOrExpandAnEnclosingCap)
+		{
+			const auto bytes = strings::HexStringToBin(L"0102030405060708");
+			auto parser = smartview::binaryParser(bytes);
+			parser.advance(2);
+			parser.setCap(4);
+			Assert::AreEqual(size_t{4}, parser.getSize());
+			parser.setCap((std::numeric_limits<size_t>::max)());
+			Assert::AreEqual(size_t{4}, parser.getSize());
+			parser.clearCap();
+			Assert::AreEqual(size_t{4}, parser.getSize());
+			parser.setCap(2);
+			Assert::AreEqual(size_t{2}, parser.getSize());
+			parser.clearCap();
+			parser.clearCap();
+			Assert::AreEqual(size_t{6}, parser.getSize());
+		}
+
+		TEST_METHOD(WideStringRejectsOverflowedByteCount)
+		{
+			const auto parser = std::make_shared<smartview::binaryParser>(strings::HexStringToBin(L"41000000"));
+			const auto length = (std::numeric_limits<size_t>::max)() / sizeof(WCHAR) + 1;
+			const auto text = smartview::blockStringW::parse(parser, length);
+			Assert::IsFalse(text->isSet());
+			Assert::AreEqual(size_t{0}, parser->getOffset());
+		}
+
+		TEST_METHOD(StringsRejectOffsetsOutsideTheBuffer)
+		{
+			const auto parser = std::make_shared<smartview::binaryParser>(strings::HexStringToBin(L"41000000"));
+			for (const auto offset : {size_t{5}, (std::numeric_limits<size_t>::max)()})
+			{
+				parser->setOffset(offset);
+				Assert::IsFalse(smartview::blockStringA::parse(parser)->isSet());
+				Assert::IsFalse(smartview::blockStringW::parse(parser)->isSet());
+				Assert::AreEqual(offset, parser->getOffset());
+			}
 		}
 	};
 } // namespace blocktest

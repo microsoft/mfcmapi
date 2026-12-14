@@ -1,4 +1,5 @@
 {
+    "cmake.ctest.testExplorerIntegrationEnabled": false,
     "C_Cpp.clang_format_style": "file",
     "C_Cpp.clang_format_fallbackStyle": "Microsoft",
     "C_Cpp.clang_format_path": "${workspaceFolder}/node_modules/clang-format/bin/win32/clang-format.exe",

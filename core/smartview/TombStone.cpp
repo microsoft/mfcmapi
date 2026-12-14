@@ -39,13 +39,15 @@ namespace smartview
 		{
 			// Must have at least 2 bytes left to have another flag
 			if (parser->getSize() < sizeof(DWORD) * 3 + sizeof(WORD)) break;
+			actualRecordsCount++;
 			static_cast<void>(parser->advance(sizeof DWORD));
 			static_cast<void>(parser->advance(sizeof DWORD));
 			const auto len1 = blockT<DWORD>::parse(parser);
+			if (!parser->checkSize(*len1)) break;
 			parser->advance(*len1);
 			const auto len2 = blockT<WORD>::parse(parser);
+			if (!len2->isSet() || !parser->checkSize(*len2)) break;
 			parser->advance(*len2);
-			actualRecordsCount++;
 		}
 
 		// Now we parse for real

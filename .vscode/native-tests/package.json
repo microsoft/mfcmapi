@@ -1,0 +1,34 @@
+{
+    "name": "native-tests",
+    "displayName": "MFCMAPI Native Tests",
+    "description": "Individual Microsoft native C++ tests with batched VSTest execution.",
+    "publisher": "mfcmapi",
+    "version": "0.1.2",
+    "engines": { "vscode": "^1.95.0" },
+    "os": ["win32"],
+    "extensionKind": ["workspace"],
+    "capabilities": {
+        "untrustedWorkspaces": { "supported": false }
+    },
+    "main": "./extension.js",
+    "activationEvents": ["workspaceContains:UnitTest/UnitTest.vcxproj"],
+    "contributes": {
+        "configuration": {
+            "title": "MFCMAPI Native Tests",
+            "properties": {
+                "mfcmapi.nativeTests.configuration": {
+                    "type": "string",
+                    "enum": ["Release_Unicode", "Debug_Unicode", "Release", "Debug"],
+                    "default": "Release_Unicode",
+                    "description": "Configuration of the compiled UnitTest.dll."
+                },
+                "mfcmapi.nativeTests.platform": {
+                    "type": "string",
+                    "enum": ["x64", "Win32"],
+                    "default": "x64",
+                    "description": "Platform of the compiled UnitTest.dll."
+                }
+            }
+        }
+    }
+}

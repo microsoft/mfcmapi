@@ -127,7 +127,7 @@ namespace smartview
 			{
 				skipBlockCount++;
 				const auto dwBlock = blockT<DWORD>::parse(parser);
-				if (*dwBlock == 0) break; // we hit the last, zero byte block, or the end of the buffer
+				if (*dwBlock == 0 || !parser->checkSize(*dwBlock)) break;
 				parser->advance(*dwBlock);
 			}
 
