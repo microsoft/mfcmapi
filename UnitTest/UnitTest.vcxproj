@@ -803,7 +803,15 @@
     </ClCompile>
     <ClCompile Include="tests\autodiscovertest.cpp" />
     <ClCompile Include="tests\csvtest.cpp" />
-    <ClCompile Include="tests\sortlisttest.cpp" />
+    <ClCompile Include="tests\sortlisttest.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\UI\Controls\SortList\SortListCtrl.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\UI\Controls\SortList\SortHeader.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="..\UI\Controls\SortList\TableLoad.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>

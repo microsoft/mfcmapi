@@ -224,6 +224,13 @@ namespace themefiletest
 					checkPairs(textPairs);
 					checkPairs(nonTextPairs);
 
+					if (colors.values[static_cast<size_t>(ui::uiColor::GlowBackground)].value ==
+						colors.values[static_cast<size_t>(ui::uiColor::SelectedBackground)].value)
+					{
+						violations << theme.name << L" (" << appearanceName
+								   << L"): hover and selection backgrounds are identical\n";
+					}
+
 					const auto normalTextDifference = ContrastRatio(
 						colors.values[static_cast<size_t>(ui::uiColor::MenuTextDisabled)].value,
 						colors.values[static_cast<size_t>(ui::uiColor::MenuText)].value);

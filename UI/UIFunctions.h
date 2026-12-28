@@ -112,10 +112,6 @@ namespace ui
 		DWORD_PTR /*dwRefData*/) noexcept;
 	void SubclassEdit(_In_ HWND hWnd, _In_opt_ HWND hWndParent, bool bReadOnly);
 
-	// List
-	void CustomDrawList(_In_ LPNMLVCUSTOMDRAW lvcd, _In_ LRESULT* pResult, DWORD_PTR iItemCurHover) noexcept;
-	void DrawListItemGlow(_In_ HWND hWnd, UINT itemID) noexcept;
-
 	// Tree
 	void DrawBitmap(
 		_In_ HDC hdc,

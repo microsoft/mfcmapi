@@ -8,6 +8,35 @@ namespace controls
 {
 	static std::wstring CLASS = L"StyleTreeCtrl";
 
+	static LRESULT CALLBACK TreeTooltipSubclassProc(
+		HWND window,
+		UINT message,
+		WPARAM wParam,
+		LPARAM lParam,
+		UINT_PTR subclassID,
+		DWORD_PTR referenceData)
+	{
+		if (message == WM_NCDESTROY)
+		{
+			WC_BOOL_S(::RemoveWindowSubclass(window, TreeTooltipSubclassProc, subclassID));
+			return ::DefSubclassProc(window, message, wParam, lParam);
+		}
+
+		const auto result = ::DefSubclassProc(window, message, wParam, lParam);
+		if (message == WM_WINDOWPOSCHANGED && (reinterpret_cast<const WINDOWPOS*>(lParam)->flags & SWP_HIDEWINDOW))
+		{
+			const auto tree = reinterpret_cast<HWND>(referenceData);
+			if (::GetUpdateRect(tree, nullptr, false))
+			{
+				// Paint the exposed tree before the next tooltip can cover it again.
+				// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-updatewindow
+				WC_BOOL_S(::UpdateWindow(tree));
+			}
+		}
+
+		return result;
+	}
+
 	void StyleTreeCtrl::Create(_In_ CWnd* pCreateParent, const bool bReadOnly)
 	{
 		m_bReadOnly = bReadOnly;
@@ -20,6 +49,10 @@ namespace controls
 		TreeView_SetBkColor(m_hWnd, ui::MyGetSysColor(ui::uiColor::Background));
 		TreeView_SetTextColor(m_hWnd, ui::MyGetSysColor(ui::uiColor::Text));
 		::SendMessageA(m_hWnd, WM_SETFONT, reinterpret_cast<WPARAM>(ui::GetUIFont()), false);
+		if (const auto tooltip = TreeView_GetToolTips(m_hWnd))
+		{
+			WC_BOOL_S(::SetWindowSubclass(tooltip, TreeTooltipSubclassProc, 0, reinterpret_cast<DWORD_PTR>(m_hWnd)));
+		}
 	}
 
 	BEGIN_MESSAGE_MAP(StyleTreeCtrl, CTreeCtrl)
@@ -44,6 +77,45 @@ namespace controls
 		// Read the current hover local, since we need to clear it before we do any drawing
 		switch (message)
 		{
+		case WM_NOTIFY:
+		{
+			const auto header = reinterpret_cast<LPNMHDR>(lParam);
+			if (header && header->code == TTN_SHOW && header->hwndFrom == TreeView_GetToolTips(m_hWnd) &&
+				m_hItemCurHover)
+			{
+				const auto result = CTreeCtrl::WindowProc(message, wParam, lParam);
+				auto label = RECT{};
+				auto client = RECT{};
+				if (FAILED(WC_BOOL(TreeView_GetItemRect(m_hWnd, m_hItemCurHover, &label, true))) ||
+					FAILED(WC_B(::GetClientRect(m_hWnd, &client))))
+					return result;
+				if (label.left >= client.left && label.right <= client.right) return result;
+				if (GetInfoTipCallback && !GetInfoTipCallback(m_hItemCurHover).empty()) return result;
+
+				auto window = RECT{};
+				if (FAILED(WC_B(::GetWindowRect(header->hwndFrom, &window)))) return result;
+				auto text = window;
+				// Align the tooltip text with our custom label without guessing themed border or padding sizes.
+				// https://learn.microsoft.com/en-us/windows/win32/controls/ttm-adjustrect
+				if (FAILED(WC_BOOL(
+						::SendMessage(header->hwndFrom, TTM_ADJUSTRECT, false, reinterpret_cast<LPARAM>(&text)))))
+					return result;
+				auto origin = POINT{label.left, label.top};
+				if (FAILED(WC_B(::ClientToScreen(m_hWnd, &origin)))) return result;
+				if (FAILED(WC_B(::SetWindowPos(
+						header->hwndFrom,
+						nullptr,
+						origin.x - (text.left - window.left),
+						window.top,
+						0,
+						0,
+						SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE))))
+					return result;
+				return TRUE;
+			}
+
+			break;
+		}
 		case WM_NCPAINT:
 		case WM_PAINT:
 		{
@@ -147,6 +219,14 @@ namespace controls
 	void StyleTreeCtrl::OnCustomDraw(_In_ NMHDR* pNMHDR, _In_ LRESULT* pResult)
 	{
 		const auto draw = reinterpret_cast<LPNMTVCUSTOMDRAW>(pNMHDR);
+		// Do not turn an empty custom-draw area into a full-row paint on the tooltip's direct DC.
+		// https://learn.microsoft.com/en-us/windows/win32/api/commctrl/ns-commctrl-nmcustomdraw
+		if (draw->nmcd.dwDrawStage == CDDS_ITEMPREPAINT && ::IsRectEmpty(&draw->nmcd.rc))
+		{
+			*pResult = CDRF_DODEFAULT;
+			return;
+		}
+
 		const auto text = draw->nmcd.dwDrawStage == CDDS_ITEMPREPAINT
 							  ? GetItemTextW(reinterpret_cast<HTREEITEM>(draw->nmcd.dwItemSpec))
 							  : std::wstring{};

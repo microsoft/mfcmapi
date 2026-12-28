@@ -100,6 +100,8 @@ pairs together so text and indicators remain readable.
 | Text highlights | `TextHighlightBackground`, `TextHighlight` |
 
 `GlowText` is shared by selection and hover, so check it against both fills.
+Choose visibly different `SelectedBackground` and `GlowBackground` colors so
+selection and hover can be distinguished.
 Use at least 4.5:1 text contrast on both fills, with room above that minimum
 for small list text. Saturated dark fills with light text in light mode, and
 light fills with dark text in dark mode, can make highlighted rows clearer.

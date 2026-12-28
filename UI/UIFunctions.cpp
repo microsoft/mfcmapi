@@ -1196,194 +1196,6 @@ namespace ui
 		}
 	}
 
-	static void DrawListItem(_In_ const NMLVCUSTOMDRAW& draw, const uiColor background, const uiColor foreground)
-	{
-		const auto hwnd = draw.nmcd.hdr.hwndFrom;
-		const auto hdc = draw.nmcd.hdc;
-		const auto item = static_cast<int>(draw.nmcd.dwItemSpec);
-		auto row = RECT{};
-		if (FAILED(WC_B(ListView_GetItemRect(hwnd, item, &row, LVIR_BOUNDS)))) return;
-		auto client = RECT{};
-		if (FAILED(WC_B(GetClientRect(hwnd, &client)))) return;
-		const auto header = WC_D(HWND, ListView_GetHeader(hwnd));
-		if (!header) return;
-		const auto columnCount = Header_GetItemCount(header);
-		if (FAILED(WC_H(columnCount == -1 ? E_FAIL : S_OK))) return;
-		row.left = client.left;
-		row.right = client.right;
-		const auto savedDC = WC_D(int, SaveDC(hdc));
-		if (!savedDC) return;
-		const auto clip = WC_D(int, IntersectClipRect(hdc, row.left, row.top, row.right, row.bottom));
-		if (!clip || clip == NULLREGION)
-		{
-			WC_B_S(RestoreDC(hdc, savedDC));
-			return;
-		}
-
-		WC_D_S(FillRect(hdc, &row, GetSysBrush(background)));
-
-		auto info = LVITEMW{};
-		info.mask = LVIF_IMAGE | LVIF_STATE;
-		info.iItem = item;
-		info.stateMask = LVIS_OVERLAYMASK | LVIS_STATEIMAGEMASK | LVIS_FOCUSED;
-		if (SUCCEEDED(WC_BOOL(SendMessageW(hwnd, LVM_GETITEMW, 0, reinterpret_cast<LPARAM>(&info)))))
-		{
-			auto icon = RECT{};
-			const auto hasIconRect = WC_D(BOOL, ListView_GetItemRect(hwnd, item, &icon, LVIR_ICON));
-			const auto images = ListView_GetImageList(hwnd, LVSIL_SMALL);
-			if (hasIconRect && images && info.iImage >= 0)
-			{
-				int width = 0;
-				int height = 0;
-				if (SUCCEEDED(WC_B(ImageList_GetIconSize(images, &width, &height))))
-				{
-					WC_B_S(ImageList_Draw(
-						images,
-						info.iImage,
-						hdc,
-						icon.left,
-						row.top + (row.bottom - row.top - height) / 2,
-						ILD_TRANSPARENT | (info.state & LVIS_OVERLAYMASK)));
-				}
-			}
-
-			const auto stateImages = ListView_GetImageList(hwnd, LVSIL_STATE);
-			const auto stateImage = (info.state & LVIS_STATEIMAGEMASK) >> 12;
-			if (hasIconRect && stateImages && stateImage)
-			{
-				int width = 0;
-				int height = 0;
-				if (SUCCEEDED(WC_B(ImageList_GetIconSize(stateImages, &width, &height))))
-				{
-					WC_B_S(ImageList_Draw(
-						stateImages,
-						stateImage - 1,
-						hdc,
-						icon.left - width,
-						row.top + (row.bottom - row.top - height) / 2,
-						ILD_TRANSPARENT));
-				}
-			}
-		}
-
-		std::vector<wchar_t> text(256);
-		for (auto column = 0; column < columnCount; ++column)
-		{
-			if (column == 0 && (info.state & LVIS_FOCUSED) && ListView_GetEditControl(hwnd)) continue;
-			auto label = RECT{};
-			if (FAILED(WC_B(Header_GetItemRect(header, column, &label)))) continue;
-			// A zero translation is valid; only a nonzero last error indicates failure.
-			SetLastError(ERROR_SUCCESS);
-			if (!MapWindowPoints(header, hwnd, reinterpret_cast<POINT*>(&label), 2) && FAILED(WC_W32(GetLastError())))
-				continue;
-			label.top = row.top;
-			label.bottom = row.bottom;
-			if (column == 0)
-			{
-				auto firstLabel = RECT{};
-				if (FAILED(WC_B(ListView_GetItemRect(hwnd, item, &firstLabel, LVIR_LABEL)))) continue;
-				// The label bounds already exclude the icon; retain the two-pixel text inset.
-				label.left = firstLabel.left + 2;
-			}
-			else
-			{
-				// Measured approximation of native subitem padding, in system edge units.
-				label.left += 3 * GetSystemMetrics(SM_CXEDGE);
-			}
-
-			// Keep text and ellipsis two pixels clear of the column edge.
-			label.right -= 2;
-			if (label.right <= label.left) continue;
-			if (!RectVisible(hdc, &label)) continue;
-
-			auto value = LVITEMW{};
-			value.iSubItem = column;
-			for (;;)
-			{
-				value.pszText = text.data();
-				value.cchTextMax = static_cast<int>(text.size());
-				const auto length = SendMessageW(hwnd, LVM_GETITEMTEXTW, item, reinterpret_cast<LPARAM>(&value));
-				if (length < value.cchTextMax - 1) break;
-				text.resize(text.size() * 2);
-			}
-
-			auto columnInfo = LVCOLUMNW{};
-			columnInfo.mask = LVCF_FMT;
-			if (FAILED(WC_BOOL(SendMessageW(hwnd, LVM_GETCOLUMNW, column, reinterpret_cast<LPARAM>(&columnInfo)))))
-				continue;
-			const auto alignment = (columnInfo.fmt & LVCFMT_JUSTIFYMASK) == LVCFMT_RIGHT	? DT_RIGHT
-								   : (columnInfo.fmt & LVCFMT_JUSTIFYMASK) == LVCFMT_CENTER ? DT_CENTER
-																							: DT_LEFT;
-			DrawUITextW(
-				hdc,
-				text.data(),
-				MyGetSysColor(foreground),
-				label,
-				false,
-				alignment | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-		}
-
-		if ((info.state & LVIS_FOCUSED) && GetFocus() == hwnd &&
-			!(SendMessage(hwnd, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
-		{
-			WC_H_S(SetTextColor(hdc, MyGetSysColor(foreground)) == CLR_INVALID ? E_FAIL : S_OK);
-			WC_H_S(SetBkColor(hdc, MyGetSysColor(background)) == CLR_INVALID ? E_FAIL : S_OK);
-			WC_B_S(DrawFocusRect(hdc, &row));
-		}
-
-		WC_B_S(RestoreDC(hdc, savedDC));
-	}
-
-	void CustomDrawList(_In_ LPNMLVCUSTOMDRAW lvcd, _In_ LRESULT* pResult, const DWORD_PTR iItemCurHover) noexcept
-	{
-		if (!lvcd) return;
-		const auto iItem = lvcd->nmcd.dwItemSpec;
-
-		switch (lvcd->nmcd.dwDrawStage)
-		{
-		case CDDS_PREPAINT:
-			*pResult = CDRF_NOTIFYITEMDRAW;
-			break;
-
-		case CDDS_ITEMPREPAINT:
-		{
-			const auto selected = ListView_GetItemState(lvcd->nmcd.hdr.hwndFrom, iItem, LVIS_SELECTED) != 0;
-			const auto hovered = iItemCurHover == iItem;
-			const auto background = selected  ? uiColor::SelectedBackground
-									: hovered ? uiColor::GlowBackground
-											  : uiColor::Background;
-			const auto foreground = selected || hovered ? uiColor::GlowText : uiColor::Text;
-			// Keep text layout and truncation identical when selection or hover changes.
-			DrawListItem(*lvcd, background, foreground);
-			*pResult = CDRF_SKIPDEFAULT;
-			break;
-		}
-
-		default:
-			*pResult = CDRF_DODEFAULT;
-			break;
-		}
-	}
-
-	// Handle highlight glow for list items
-	void DrawListItemGlow(_In_ HWND hWnd, const UINT itemID) noexcept
-	{
-		if (itemID == static_cast<UINT>(-1)) return;
-
-		// If the item already has the selection glow, we don't need to redraw
-		const auto bSelected = ListView_GetItemState(hWnd, itemID, LVIS_SELECTED) != 0;
-		if (bSelected) return;
-
-		auto rcLabels = RECT{};
-		if (FAILED(WC_B(ListView_GetItemRect(hWnd, itemID, &rcLabels, LVIR_BOUNDS)))) return;
-		auto rcClient = RECT{};
-		if (FAILED(WC_B(GetClientRect(hWnd, &rcClient)))) return;
-		rcLabels.left = rcClient.left;
-		rcLabels.right = rcClient.right;
-		IntersectRect(&rcLabels, &rcLabels, &rcClient);
-		WC_BOOL_S(RedrawWindow(hWnd, &rcLabels, nullptr, RDW_INVALIDATE | RDW_UPDATENOW));
-	}
-
 	void DrawTreeItemGlow(_In_ HWND hWnd, _In_ HTREEITEM hItem) noexcept
 	{
 		auto rect = RECT{};
@@ -2493,16 +2305,18 @@ namespace ui
 		// locate our client rect on the screen
 		if (::MapWindowPoints(hWnd, nullptr, reinterpret_cast<LPPOINT>(&rcClient), 2) == 0) return;
 
-		// Before we fiddle with our client and window rects further, paint the menu
-		// This must be in window coordinates for WM_NCPAINT to work!!!
-		auto rcMenu = rcWindow;
-		rcMenu.top = rcMenu.top + cySizeFrame + GetSystemMetrics(SM_CYCAPTION);
-		rcMenu.bottom = rcClient.top;
-		rcMenu.left += cxSizeFrame;
-		rcMenu.right -= cxSizeFrame;
-		auto hRgnCaption = CreateRectRgnIndirect(&rcMenu);
-		::DefWindowProc(hWnd, WM_NCPAINT, reinterpret_cast<WPARAM>(hRgnCaption), NULL);
-		DeleteObject(hRgnCaption);
+		if (::GetMenu(hWnd))
+		{
+			// Use the actual menu bounds so native painting cannot touch our padded caption or gutters.
+			// https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getmenubarinfo
+			auto menuBar = MENUBARINFO{};
+			menuBar.cbSize = sizeof menuBar;
+			if (FAILED(WC_B(::GetMenuBarInfo(hWnd, OBJID_MENU, 0, &menuBar)))) return;
+			const auto hRgnCaption = WC_D(HRGN, CreateRectRgnIndirect(&menuBar.rcBar));
+			if (!hRgnCaption) return;
+			::DefWindowProc(hWnd, WM_NCPAINT, reinterpret_cast<WPARAM>(hRgnCaption), NULL);
+			WC_BOOL_S(DeleteObject(hRgnCaption));
+		}
 
 		OffsetRect(&rcClient, -rcWindow.left, -rcWindow.top); // shift the origin to 0 since that's where our DC paints
 		OffsetRect(&rcWindow, -rcWindow.left, -rcWindow.top); // shift the origin to 0 since that's where our DC paints
