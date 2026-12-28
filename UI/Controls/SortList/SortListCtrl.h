@@ -1,9 +1,14 @@
 #pragma once
 #include <UI/Controls/SortList/SortHeader.h>
 #include <core/sortlistdata/sortListData.h>
+#include <string_view>
 
 namespace controls::sortlistctrl
 {
+	bool GetVisibleListText(HDC hdc, std::wstring_view text, int width, _Out_ std::wstring_view& visible) noexcept;
+	bool DismissListTooltipOutsideRow(HWND list, int item, POINT point) noexcept;
+	void DismissStaleListTooltip(HWND list, int oldItem, int oldSubItem, int newItem, int newSubItem) noexcept;
+
 	// This enum maps to icons.bmp
 	// Reorder at your own risk!!!
 	enum class sortIcon
@@ -114,6 +119,7 @@ namespace controls::sortlistctrl
 		int m_iClickedColumn;
 		bool m_bSortUp;
 		int m_iItemCurHover;
+		int m_iSubItemCurHover;
 		bool m_bAllowEscapeClose;
 
 		DECLARE_MESSAGE_MAP()

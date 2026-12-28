@@ -5,9 +5,267 @@
 #include <core/utility/strings.h>
 #include <UI/UIFunctions.h>
 #include <core/utility/output.h>
+#include <climits>
 
 namespace controls::sortlistctrl
 {
+	bool GetVisibleListText(
+		HDC hdc,
+		const std::wstring_view text,
+		const int width,
+		_Out_ std::wstring_view& visible) noexcept
+	{
+		visible = text;
+		if (text.empty()) return true;
+
+		const auto length = static_cast<int>((std::min)(text.size(), static_cast<size_t>(INT_MAX)));
+		auto fit = 0;
+		auto size = SIZE{};
+		if (FAILED(WC_BOOL(GetTextExtentExPointW(hdc, text.data(), length, width, &fit, nullptr, &size)))) return false;
+
+		if (static_cast<size_t>(fit) < text.size())
+		{
+			// Include a character beyond the visible width so DrawText adds its ellipsis.
+			auto count = static_cast<size_t>(fit) + 1;
+			if (count < text.size() && text[count - 1] >= 0xD800 && text[count - 1] <= 0xDBFF &&
+				text[count] >= 0xDC00 && text[count] <= 0xDFFF)
+			{
+				++count;
+			}
+
+			visible = text.substr(0, count);
+		}
+
+		return true;
+	}
+
+	bool DismissListTooltipOutsideRow(HWND list, const int item, const POINT point) noexcept
+	{
+		if (item < 0 || item >= ListView_GetItemCount(list)) return false;
+
+		const auto tooltip = ListView_GetToolTips(list);
+		if (!tooltip) return false;
+
+		auto row = RECT{};
+		if (FAILED(WC_BOOL(ListView_GetItemRect(list, item, &row, LVIR_BOUNDS)))) return false;
+		if (point.y >= row.top && point.y < row.bottom) return false;
+
+		SendMessageW(tooltip, TTM_POP, 0, 0);
+		return true;
+	}
+
+	void DismissStaleListTooltip(
+		HWND list,
+		const int oldItem,
+		const int oldSubItem,
+		const int newItem,
+		const int newSubItem) noexcept
+	{
+		if (oldItem == newItem && oldSubItem == newSubItem) return;
+
+		const auto tooltip = ListView_GetToolTips(list);
+		if (tooltip) SendMessageW(tooltip, TTM_POP, 0, 0);
+	}
+
+	static void
+	DrawListItem(_In_ const NMLVCUSTOMDRAW& draw, const ui::uiColor background, const ui::uiColor foreground)
+	{
+		const auto hwnd = draw.nmcd.hdr.hwndFrom;
+		const auto hdc = draw.nmcd.hdc;
+		const auto item = static_cast<int>(draw.nmcd.dwItemSpec);
+		auto row = RECT{};
+		if (FAILED(WC_B(ListView_GetItemRect(hwnd, item, &row, LVIR_BOUNDS)))) return;
+		auto client = RECT{};
+		if (FAILED(WC_B(GetClientRect(hwnd, &client)))) return;
+		const auto header = WC_D(HWND, ListView_GetHeader(hwnd));
+		if (!header) return;
+		const auto columnCount = Header_GetItemCount(header);
+		if (FAILED(WC_H(columnCount == -1 ? E_FAIL : S_OK))) return;
+		row.left = client.left;
+		row.right = client.right;
+		const auto savedDC = WC_D(int, SaveDC(hdc));
+		if (!savedDC) return;
+		const auto clip = WC_D(int, IntersectClipRect(hdc, row.left, row.top, row.right, row.bottom));
+		if (!clip || clip == NULLREGION)
+		{
+			WC_B_S(RestoreDC(hdc, savedDC));
+			return;
+		}
+
+		WC_D_S(FillRect(hdc, &row, ui::GetSysBrush(background)));
+
+		if (!WC_D(HGDIOBJ, SelectObject(hdc, ui::GetUIFont())))
+		{
+			WC_B_S(RestoreDC(hdc, savedDC));
+			return;
+		}
+
+		auto info = LVITEMW{};
+		info.mask = LVIF_IMAGE | LVIF_STATE;
+		info.iItem = item;
+		info.stateMask = LVIS_OVERLAYMASK | LVIS_STATEIMAGEMASK | LVIS_FOCUSED;
+		if (SUCCEEDED(WC_BOOL(SendMessageW(hwnd, LVM_GETITEMW, 0, reinterpret_cast<LPARAM>(&info)))))
+		{
+			auto icon = RECT{};
+			const auto hasIconRect = WC_D(BOOL, ListView_GetItemRect(hwnd, item, &icon, LVIR_ICON));
+			const auto images = ListView_GetImageList(hwnd, LVSIL_SMALL);
+			if (hasIconRect && images && info.iImage >= 0)
+			{
+				int width = 0;
+				int height = 0;
+				if (SUCCEEDED(WC_B(ImageList_GetIconSize(images, &width, &height))))
+				{
+					WC_B_S(ImageList_Draw(
+						images,
+						info.iImage,
+						hdc,
+						icon.left,
+						row.top + (row.bottom - row.top - height) / 2,
+						ILD_TRANSPARENT | (info.state & LVIS_OVERLAYMASK)));
+				}
+			}
+
+			const auto stateImages = ListView_GetImageList(hwnd, LVSIL_STATE);
+			const auto stateImage = (info.state & LVIS_STATEIMAGEMASK) >> 12;
+			if (hasIconRect && stateImages && stateImage)
+			{
+				int width = 0;
+				int height = 0;
+				if (SUCCEEDED(WC_B(ImageList_GetIconSize(stateImages, &width, &height))))
+				{
+					WC_B_S(ImageList_Draw(
+						stateImages,
+						stateImage - 1,
+						hdc,
+						icon.left - width,
+						row.top + (row.bottom - row.top - height) / 2,
+						ILD_TRANSPARENT));
+				}
+			}
+		}
+
+		std::vector<wchar_t> text(256);
+		for (auto column = 0; column < columnCount; ++column)
+		{
+			if (column == 0 && (info.state & LVIS_FOCUSED) && ListView_GetEditControl(hwnd)) continue;
+			auto label = RECT{};
+			if (FAILED(WC_B(Header_GetItemRect(header, column, &label)))) continue;
+			// A zero translation is valid; only a nonzero last error indicates failure.
+			SetLastError(ERROR_SUCCESS);
+			if (!MapWindowPoints(header, hwnd, reinterpret_cast<POINT*>(&label), 2) && FAILED(WC_W32(GetLastError())))
+				continue;
+			label.top = row.top;
+			label.bottom = row.bottom;
+			if (column == 0)
+			{
+				auto firstLabel = RECT{};
+				if (FAILED(WC_B(ListView_GetItemRect(hwnd, item, &firstLabel, LVIR_LABEL)))) continue;
+				// The label bounds already exclude the icon; retain the two-pixel text inset.
+				label.left = firstLabel.left + 2;
+			}
+			else
+			{
+				// Measured approximation of native subitem padding, in system edge units.
+				label.left += 3 * GetSystemMetrics(SM_CXEDGE);
+			}
+
+			// Keep text and ellipsis two pixels clear of the column edge.
+			label.right -= 2;
+			if (label.right <= label.left) continue;
+			if (!RectVisible(hdc, &label)) continue;
+
+			auto value = LVITEMW{};
+			value.iSubItem = column;
+			for (;;)
+			{
+				value.pszText = text.data();
+				value.cchTextMax = static_cast<int>(text.size());
+				const auto length = SendMessageW(hwnd, LVM_GETITEMTEXTW, item, reinterpret_cast<LPARAM>(&value));
+				if (length < value.cchTextMax - 1) break;
+				text.resize(text.size() * 2);
+			}
+
+			auto columnInfo = LVCOLUMNW{};
+			columnInfo.mask = LVCF_FMT;
+			if (FAILED(WC_BOOL(SendMessageW(hwnd, LVM_GETCOLUMNW, column, reinterpret_cast<LPARAM>(&columnInfo)))))
+				continue;
+			const auto alignment = (columnInfo.fmt & LVCFMT_JUSTIFYMASK) == LVCFMT_RIGHT	? DT_RIGHT
+								   : (columnInfo.fmt & LVCFMT_JUSTIFYMASK) == LVCFMT_CENTER ? DT_CENTER
+																							: DT_LEFT;
+			auto visible = std::wstring_view{};
+			if (!GetVisibleListText(hdc, text.data(), label.right - label.left, visible)) continue;
+
+			ui::DrawUITextW(
+				hdc,
+				std::wstring(visible),
+				ui::MyGetSysColor(foreground),
+				label,
+				false,
+				alignment | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
+		}
+
+		if ((info.state & LVIS_FOCUSED) && GetFocus() == hwnd &&
+			!(SendMessage(hwnd, WM_QUERYUISTATE, 0, 0) & UISF_HIDEFOCUS))
+		{
+			WC_H_S(SetTextColor(hdc, ui::MyGetSysColor(foreground)) == CLR_INVALID ? E_FAIL : S_OK);
+			WC_H_S(SetBkColor(hdc, ui::MyGetSysColor(background)) == CLR_INVALID ? E_FAIL : S_OK);
+			WC_B_S(DrawFocusRect(hdc, &row));
+		}
+
+		WC_B_S(RestoreDC(hdc, savedDC));
+	}
+
+	static void
+	CustomDrawList(_In_ LPNMLVCUSTOMDRAW lvcd, _In_ LRESULT* pResult, const DWORD_PTR iItemCurHover) noexcept
+	{
+		if (!lvcd) return;
+		const auto iItem = lvcd->nmcd.dwItemSpec;
+
+		switch (lvcd->nmcd.dwDrawStage)
+		{
+		case CDDS_PREPAINT:
+			*pResult = CDRF_NOTIFYITEMDRAW;
+			break;
+
+		case CDDS_ITEMPREPAINT:
+		{
+			const auto selected = ListView_GetItemState(lvcd->nmcd.hdr.hwndFrom, iItem, LVIS_SELECTED) != 0;
+			const auto hovered = iItemCurHover == iItem;
+			const auto background = selected  ? ui::uiColor::SelectedBackground
+									: hovered ? ui::uiColor::GlowBackground
+											  : ui::uiColor::Background;
+			const auto foreground = selected || hovered ? ui::uiColor::GlowText : ui::uiColor::Text;
+			// Keep text layout and truncation identical when selection or hover changes.
+			DrawListItem(*lvcd, background, foreground);
+			*pResult = CDRF_SKIPDEFAULT;
+			break;
+		}
+
+		default:
+			*pResult = CDRF_DODEFAULT;
+			break;
+		}
+	}
+
+	// Handle highlight glow for list items
+	static void DrawListItemGlow(_In_ HWND hWnd, const UINT itemID) noexcept
+	{
+		if (itemID == static_cast<UINT>(-1)) return;
+
+		// If the item already has the selection glow, we don't need to redraw
+		const auto bSelected = ListView_GetItemState(hWnd, itemID, LVIS_SELECTED) != 0;
+		if (bSelected) return;
+
+		auto rcLabels = RECT{};
+		if (FAILED(WC_B(ListView_GetItemRect(hWnd, itemID, &rcLabels, LVIR_BOUNDS)))) return;
+		auto rcClient = RECT{};
+		if (FAILED(WC_B(GetClientRect(hWnd, &rcClient)))) return;
+		rcLabels.left = rcClient.left;
+		rcLabels.right = rcClient.right;
+		IntersectRect(&rcLabels, &rcLabels, &rcClient);
+		WC_BOOL_S(RedrawWindow(hWnd, &rcLabels, nullptr, RDW_INVALIDATE));
+	}
+
 	static std::wstring CLASS = L"CSortListCtrl";
 
 	CSortListCtrl::CSortListCtrl()
@@ -20,6 +278,7 @@ namespace controls::sortlistctrl
 		m_bHaveSorted = false;
 		m_bHeaderSubclassed = false;
 		m_iItemCurHover = -1;
+		m_iSubItemCurHover = -1;
 		m_bAllowEscapeClose = false;
 	}
 
@@ -219,22 +478,23 @@ namespace controls::sortlistctrl
 			lvHitTestInfo.pt.x = GET_X_LPARAM(lParam);
 			lvHitTestInfo.pt.y = GET_Y_LPARAM(lParam);
 
-			::SendMessage(m_hWnd, LVM_HITTEST, 0, reinterpret_cast<LPARAM>(&lvHitTestInfo));
+			// A visible native tooltip can pin hit testing to the old row.
+			const auto dismissedOutsideRow = DismissListTooltipOutsideRow(m_hWnd, iItemCur, lvHitTestInfo.pt);
+			::SendMessage(m_hWnd, LVM_SUBITEMHITTEST, 0, reinterpret_cast<LPARAM>(&lvHitTestInfo));
+			const auto onItem = (lvHitTestInfo.flags & LVHT_ONITEM) != 0;
+			const auto nextItem = onItem ? lvHitTestInfo.iItem : -1;
+			const auto nextSubItem = onItem ? lvHitTestInfo.iSubItem : -1;
+			if (!dismissedOutsideRow)
+				DismissStaleListTooltip(m_hWnd, iItemCur, m_iSubItemCurHover, nextItem, nextSubItem);
+			m_iSubItemCurHover = nextSubItem;
 			// Hover highlight
-			if (lvHitTestInfo.flags & LVHT_ONITEM)
+			if (onItem)
 			{
 				if (iItemCur != lvHitTestInfo.iItem)
 				{
-					// 'Unglow' the previous line
-					if (-1 != iItemCur)
-					{
-						m_iItemCurHover = -1;
-						ui::DrawListItemGlow(m_hWnd, iItemCur);
-					}
-
-					// Glow the current line - it's important that m_iItemCurHover be set before we draw the glow
 					m_iItemCurHover = lvHitTestInfo.iItem;
-					ui::DrawListItemGlow(m_hWnd, lvHitTestInfo.iItem);
+					if (-1 != iItemCur) DrawListItemGlow(m_hWnd, iItemCur);
+					DrawListItemGlow(m_hWnd, lvHitTestInfo.iItem);
 
 					TRACKMOUSEEVENT tmEvent = {0};
 					tmEvent.cbSize = sizeof(TRACKMOUSEEVENT);
@@ -249,29 +509,32 @@ namespace controls::sortlistctrl
 				if (-1 != iItemCur)
 				{
 					m_iItemCurHover = -1;
-					ui::DrawListItemGlow(m_hWnd, iItemCur);
+					DrawListItemGlow(m_hWnd, iItemCur);
 				}
 			}
 
 			break;
 		}
 		case WM_MOUSELEAVE:
+			DismissStaleListTooltip(m_hWnd, iItemCur, m_iSubItemCurHover, -1, -1);
+			m_iSubItemCurHover = -1;
 			// Turn off any hot highlighting
 			if (-1 != iItemCur)
 			{
 				m_iItemCurHover = -1;
-				ui::DrawListItemGlow(m_hWnd, iItemCur);
+				DrawListItemGlow(m_hWnd, iItemCur);
 			}
 
 			break;
 		}
+
 		return CListCtrl::WindowProc(message, wParam, lParam);
 	}
 
 	// Override for list item painting
 	void CSortListCtrl::OnCustomDraw(_In_ NMHDR* pNMHDR, _In_ LRESULT* pResult) noexcept
 	{
-		ui::CustomDrawList(reinterpret_cast<LPNMLVCUSTOMDRAW>(pNMHDR), pResult, m_iItemCurHover);
+		CustomDrawList(reinterpret_cast<LPNMLVCUSTOMDRAW>(pNMHDR), pResult, m_iItemCurHover);
 	}
 
 	void CSortListCtrl::OnDeleteAllItems(_In_ NMHDR* /*pNMHDR*/, _In_ LRESULT* pResult) noexcept

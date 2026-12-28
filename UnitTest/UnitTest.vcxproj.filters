@@ -35,6 +35,12 @@
     <ClCompile Include="tests\sortlisttest.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="..\UI\Controls\SortList\SortListCtrl.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="..\UI\Controls\SortList\SortHeader.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="..\UI\Controls\SortList\TableLoad.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

@@ -19,7 +19,7 @@
       "GlowText": { "value": "White", "highContrast": 14 },
       "TextDisabledSelected": { "value": "Black", "highContrast": 17 },
       "FrameSelected": { "value": "FireBrick", "highContrast": 8 },
-      "SelectedBackground": { "value": "#318531", "highContrast": 13 },
+      "SelectedBackground": { "value": "Maroon", "highContrast": 13 },
       "Arrow": { "value": "DarkGreen", "highContrast": 8 },
       "TextReadOnly": { "value": "DarkGreen", "highContrast": 8 },
       "Status": { "value": "FireBrick", "highContrast": 13 },

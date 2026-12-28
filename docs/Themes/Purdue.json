@@ -20,7 +20,7 @@
       "Glow": { "value": "#8B713D", "highContrast": 13 },
       "GlowBackground": { "value": "#8B713D", "highContrast": 13 },
       "FrameSelected": { "value": "Black", "highContrast": 8 },
-      "SelectedBackground": { "value": "#8B713D", "highContrast": 13 },
+      "SelectedBackground": { "value": "#67502A", "highContrast": 13 },
       "Status": { "value": "Black", "highContrast": 13 },
       "PaneHeaderBackground": { "value": "Tan", "highContrast": 15 },
       "PaneHeaderText": { "value": "Black", "highContrast": 18 },
